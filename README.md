@@ -1,6 +1,6 @@
 # Aplikasi Katalog Peralatan Kantor
 
-Aplikasi katalog peralatan kantor berbasis Laravel REST API, React, dan Node.js BFF. Repository ini difokuskan pada katalog: kategori dan data peralatan tanpa workflow approval atau tenant organisasi.
+Aplikasi katalog peralatan kantor berbasis Laravel REST API, React, dan Node.js BFF. Repository ini difokuskan pada katalog: kategori.
 
 ## Fitur
 
@@ -36,7 +36,7 @@ Browser React
   -> MariaDB
 ```
 
-`X-Tenant-Token` mempertahankan identitas API client komunikasi FEBE; token itu bukan identitas pengguna dan bukan hak akses resource. API client memiliki purpose `frontend_bff` atau `developer_api`. BFF menyimpan bearer token Backend di server memory/session map dan meneruskannya sendiri. Browser tidak menerima bearer token Backend atau koneksi database langsung.
+`X-Tenant-Token` mempertahankan identitas API client komunikasi FE to BE; token itu bukan identitas pengguna dan bukan hak akses resource. API client memiliki purpose `frontend_bff` atau `developer_api`. BFF menyimpan bearer token Backend di server memory/session map dan meneruskannya sendiri. Browser tidak menerima bearer token Backend atau koneksi database langsung.
 
 ## Role, izin, dan akses
 
