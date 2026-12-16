@@ -1,35 +1,53 @@
-# 03 — Arsitektur Target
+# 03 — Arsitektur Sistem Katalog
 
-## Prinsip
+Arsitektur berikut mencerminkan implementasi source saat ini.
 
-Tambahkan modul katalog pada Laravel, React, dan BFF existing. Pertahankan Sanctum, Spatie Permission, tenant middleware, throttle login, Livewire/Filament, Docker, dan workflow permintaan yang tidak terkait.
-
-## Backend
+## Jalur Admin dan Viewer
 
 ```text
-Browser
-  -> same-origin /api/*
-  -> Node BFF (session + CSRF + route allowlist)
-  -> Nginx
-  -> Laravel API (tenant + Sanctum + permission)
-  -> PeralatanController / KategoriController
-  -> Eloquent + MariaDB
+Admin / Viewer
+  -> Browser React/Vite
+  -> Node.js BFF same-origin
+     - HttpOnly session cookie
+     - CSRF dan origin checks
+     - role + path/method allowlist
+     - token Backend server-side
+  -> Laravel REST API
+     - X-Tenant-Token: identitas API Client frontend_bff
+     - Sanctum bearer: identitas pengguna
+     - Spatie permission + pemeriksaan role
+  -> Eloquent -> MariaDB
 ```
 
-Endpoint peralatan memakai `perangkat_daerah_id` sebagai tenant organisasi. User yang terikat ke organisasi hanya melihat dan mengubah data tenantnya. Admin global (role admin tanpa organisasi, sebagaimana akun admin existing) memilih tenant saat membuat data; saat edit tenant record tetap dan tidak dapat dipindahkan. Role admin yang terikat pada organisasi dibatasi ke organisasinya. Kategori disediakan seeder dan merupakan referensi bersama, bukan data rahasia per tenant.
+Admin melakukan CRUD melalui Frontend/BFF. Viewer hanya melakukan GET melalui Frontend/BFF.
 
-Authorization katalog menggunakan permission Spatie: `equipments.view`, `equipments.create`, `equipments.update`, `equipments.delete`. `admin` menerima semua; role baru `viewer` hanya menerima `equipments.view`. Permission dicek di Laravel, bukan hanya pada UI.
+## Jalur Developer
 
-CRUD dilakukan langsung; tidak mengalihkan mutasi katalog ke approval service. Approval permintaan tetap tidak berubah.
+```text
+Developer
+  -> Laravel REST API (API Client purpose developer_api)
+     - X-Tenant-Token mengidentifikasi API Client
+     - Sanctum bearer dengan ability developer-api mengidentifikasi sesi pengguna API
+     - permission api.equipments.manage mengotorisasi katalog API
+  -> Eloquent -> MariaDB
 
-## Frontend
+Developer -> Filament /backoffice -> pengelolaan API Client
+```
 
-Route `/peralatan` memuat halaman katalog React. Halaman mengambil daftar dan kategori lewat request HTTP ke BFF. Admin melihat aksi tambah/edit/hapus; Viewer melihat daftar saja. Untuk Admin global, form juga meminta tenant/perangkat daerah. UI menyediakan loading, empty, error/retry, validasi, konfirmasi hapus, dan notifikasi hasil. Semua mutasi tetap divalidasi serta diotorisasi backend.
+Frontend tidak mengizinkan Developer. Backend tetap harus memvalidasi user, API Client purpose/token, Sanctum ability, dan permission; keberadaan `X-Tenant-Token` saja tidak membuka akses data.
 
-## Kebijakan kegagalan
+## Role dan permission
 
-- API tidak terautentikasi: 401 sesuai middleware Laravel/BFF.
-- Tidak punya permission: 403.
-- Record ID tidak berada pada tenant pengguna: 404 melalui query tenant-scoped.
-- Input invalid atau kode bentrok dalam tenant: 422.
-- Tenant tidak tersedia untuk Admin global: validasi 422.
+- Developer: akses REST API dengan `api.equipments.manage` hanya pada client `developer_api`; akses `/backoffice` sebagai user aktif. Bukan Admin dan bukan user Frontend.
+- Admin: `equipments.view/create/update/delete`, hanya Frontend melalui BFF; tidak boleh `/backoffice`.
+- Viewer: `equipments.view`, hanya Frontend melalui BFF; tidak boleh `/backoffice`.
+
+Panel Filament ditegakkan oleh `User::canAccessPanel()`, bukan hanya visibilitas menu. API Client Resource juga memeriksa Developer.
+
+## Tenant komunikasi FEBE
+
+`X-Tenant-Token` tetap digunakan sebagai mekanisme identitas client komunikasi. Middleware `ValidateTenantToken` mencari hash token pada tabel API Client, memeriksa status, expiry dan purpose, lalu mengikat API Client ke request. Identitas API Client berbeda dari identitas pengguna Sanctum dan permission resource. Tidak ada tenant organisasi pada data katalog.
+
+## Data katalog
+
+`kategori` menyimpan nama, slug unik, status aktif. `peralatan` menyimpan kode unik global, nama, kategori, dan status aktif. FK kategori tetap. CRUD dilakukan langsung dan tidak memiliki approval. Kategori aktif diambil dari endpoint API; Frontend tidak mengakses database.

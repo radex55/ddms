@@ -1,33 +1,41 @@
-# 05 — Rencana Implementasi Backend
+# 05 — Implementasi Backend Aktual
 
-## File baru
+Dokumen ini menjelaskan struktur dan implementasi yang ditemukan pada source Backend. Ini bukan lagi daftar pekerjaan yang belum dimulai.
 
-- `app/Models/Kategori.php`, `app/Models/Peralatan.php`
-- Migration kategori dan peralatan
-- `app/Http/Controllers/Api/KategoriController.php`, `PeralatanController.php`
-- Seeder kategori
+## Struktur dan alur
 
-## File yang disesuaikan
+- `routes/api.php`: login, logout, `/api/me`, kategori, dan CRUD peralatan.
+- `bootstrap/app.php`: alias `tenant`, `client.user`, `catalog.access`; exception API dirender sebagai JSON.
+- `app/Http/Middleware/ValidateTenantToken.php`: validasi hash token API Client.
+- `app/Http/Middleware/EnsureApiUserContext.php`: validasi role tunggal, status user, purpose client, dan ability Sanctum.
+- `app/Http/Middleware/AuthorizeEquipmentAccess.php`: permission untuk jalur BFF vs Developer API.
+- `app/Http/Controllers/Api/AuthController.php`: login, token perangkat, logout, data `/me`, login throttle.
+- `KategoriController.php`: daftar kategori aktif.
+- `PeralatanController.php`: list paginated, create/update/delete, validasi, format response dan duplicate-code race handling.
+- `app/Models/Kategori.php`, `Peralatan.php`, `ApiClient.php`, `User.php`: model aktif untuk kategori, peralatan, API client, user.
 
-- `routes/api.php`: route katalog berada di authenticated tenant + Sanctum group; permission middleware `equipments.*` untuk baca dan tiap mutasi.
-- `bootstrap/app.php`: daftarkan alias middleware Spatie `permission` agar route dapat di-resolve Laravel.
-- `app/Http/Controllers/Api/KategoriController.php` dan `PeralatanController.php`: cek role `admin`/`viewer` di controller sebagai defense in depth selain permission middleware.
-- `database/seeders/RolePermissionSeeder.php`: permission `equipments.view/create/update/delete`, role Viewer, mapping Admin/Viewer; grant role existing secara additive agar permission custom modul lain tidak dicabut.
-- `database/seeders/DatabaseSeeder.php`: panggil seeder kategori.
-- `app/Http/Controllers/Api/UserController.php`: izinkan role Viewer dan ikat user Viewer ke perangkat daerah.
+## Autentikasi dan authorization
 
-## Urutan
+`POST /api/login` meminta `X-Tenant-Token`, `username`, `password`, `device_id`, dan optional `device_name`. `AuthController` mengikat login pada purpose client: `frontend_bff` hanya untuk `admin`/`viewer`; `developer_api` hanya untuk `developer`. Token Sanctum diberi ability sesuai purpose. Route protected memerlukan bearer token dan `client.user`.
 
-1. Tambah schema kategori/peralatan tanpa mengubah tabel existing.
-2. Implementasi model relasi dan cast status.
-3. Tambah kategori idempotent.
-4. Tambah permission Spatie sesuai guard `web`.
-5. Implementasi daftar kategori dan peralatan paginated.
-6. Implementasi create/update/delete langsung, validasi kategori/status/tenant/kode unik.
-7. Terapkan permission dan tenant scope pada seluruh endpoint.
-8. Tambah route authenticated dan respons envelope `ApiResponse`.
-9. Periksa konsistensi source secara statis saja.
+`catalog.access:view` memeriksa permission `equipments.view` untuk API Client `frontend_bff`; pada client `developer_api` akses baca dan mutasi memerlukan role Developer, ability `developer-api`, dan permission `api.equipments.manage`. Jalur BFF hanya mengizinkan Admin mutasi. Controller mutasi juga memiliki role defense check.
 
-CRUD tidak menggunakan approval. Modul permintaan, policy/service approval, Livewire/Filament, autentikasi, throttle, dan middleware existing tetap dipertahankan.
+## REST API dan validasi
 
-Catatan environment: PHP/Composer tidak ada pada host dan Docker daemon tidak aktif. Karena itu dependensi/Boost tidak diinstal, migration tidak dijalankan, dan validasi runtime backend belum tersedia.
+Kategori aktif berasal dari `GET /api/kategori`. List peralatan memakai `/api/peralatan?page=1&per_page=25`; field validasi katalog adalah `kode` (required on create, max 50, unique global), `nama` (required on create, max 150), `kategori_id` (required on create, existing active category), dan `is_active` boolean. Update memperbolehkan partial input dan meng-ignore kode milik record yang diperbarui ketika mengecek unique. Update tanpa perubahan valid menghasilkan 422.
+
+Create/update langsung menyimpan perubahan tanpa approval. Kegagalan unique index bernama `peralatan_kode_unique` ditangani sebagai 422 pada `errors.kode`. Database belum diuji sehingga kesesuaian perilaku index/runtime belum diketahui.
+
+## Role seeder dan kategori
+
+`RolePermissionSeeder` membuat role `developer`, `admin`, `viewer` dan permission `equipments.view/create/update/delete` serta `api.equipments.manage`. Admin mendapat CRUD katalog, Viewer read-only, Developer mendapat API permission khusus. Grant katalog bersifat additive; role seeder juga menghapus assignment permission katalog yang tidak sesuai.
+
+`KategoriSeeder` mengisi kategori melalui `updateOrCreate` berdasarkan slug. `ProvisionCatalogUsersSeeder` hanya membuat/memperbarui akun apabila username, email, password, dan nama telah diberikan di environment. `DatabaseSeeder` menjalankan tiga seeder tersebut. Seeder tidak dijalankan dalam pekerjaan ini.
+
+## Filament
+
+`BackofficePanelProvider` menetapkan path `/backoffice`. `User::canAccessPanel()` membatasi panel ke user aktif ber-role Developer; `ApiClientResource::canAccess()` mengulangi batas role tersebut. Developer memakai resource API Client; policy menolak delete. Admin dan Viewer tidak boleh masuk Filament. Tidak ada resource CRUD peralatan di Filament.
+
+## Migration
+
+Migration create kategori dan peralatan diikuti migration cleanup `2026_12_17_000001_remove_organization_tenant_and_scope_api_clients.php`. Migration cleanup melepas foreign key/index organisasi dari peralatan dan user, menetapkan unique global pada kode, dan menambah `api_clients.purpose`. Migration tidak dijalankan. Cek risiko duplicate kode dan backup di dokumen 14.

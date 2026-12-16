@@ -1,23 +1,38 @@
-# 02 — Arsitektur Existing
+# 02 — Arsitektur yang Ada
 
-## Backend
+Dokumen ini menggambarkan source aplikasi saat ini, bukan arsitektur asumsi.
 
-Laravel mengelompokkan API di `backend/routes/api.php`. Login berada dalam middleware `tenant` dan `throttle:10,1`. Route terautentikasi berada dalam `tenant`, `auth:sanctum`, dan `reject.god`. API menggunakan controller per domain, `ApiResponse` untuk envelope JSON, policy/gate, serta service layer untuk aturan permintaan.
+## Backend Laravel
 
-`ValidateTenantToken` memeriksa hash `X-Tenant-Token`, mengambil `ApiClient`, dan menyimpan objek tersebut sebagai request attribute `tenantClient`. Tabel API client tidak memuat foreign key organisasi, sehingga token tersebut tidak diperlakukan sebagai tenant data katalog.
+- Route didefinisikan di `backend/routes/api.php`.
+- `POST /api/login` memakai `tenant` dan `throttle:10,1`.
+- Route protected memakai `tenant`, `auth:sanctum`, `client.user`; route katalog menambah `catalog.access` dengan action permission.
+- `ValidateTenantToken` memvalidasi token API Client dan menempatkan record pada request attribute `tenantClient`.
+- `EnsureApiUserContext` memeriksa user aktif, tepat satu role yang dikenali, purpose API Client, serta ability Sanctum.
+- `AuthorizeEquipmentAccess` memeriksa permission/role sesuai tujuan client.
+- `KategoriController` menyediakan kategori aktif. `PeralatanController` menyediakan list, create, update, delete, validation, response serialization, dan duplicate-code mapping.
+- `ApiResponse` membentuk envelope JSON; `bootstrap/app.php` menormalkan exception untuk route API.
 
-`User` menggunakan Sanctum dan Spatie `HasRoles`, serta mempunyai relasi nullable ke `PerangkatDaerah`. Permission existing menggunakan guard `web`; Spatie teams nonaktif. Login dilindungi throttling yang sudah ada. Permission dan role existing disimpan melalui seeder idempotent.
+## Frontend React/Vite
 
-## Frontend dan integrasi
+`core/bootstrap.jsx` memuat `CatalogApp.jsx`. App shell menangani session, login/logout, role `admin`/`viewer`, dan satu halaman katalog. `core/modules/peralatan/pages/default/index.jsx` memakai `api()` same-origin untuk kategori dan daftar, serta form CRUD Admin. Browser tidak menggunakan koneksi database atau bearer token Backend.
 
-React memulai aplikasi dari `core/bootstrap.jsx`; router pathname internal di `core/helpers/routes.js`; shell dan navigasi berada di `core/modules/commons/app/App.jsx`. API helper menggunakan `fetch` same-origin ke BFF dan menormalisasi error HTTP/validasi. BFF memvalidasi origin/CSRF, mengelola cookie sesi, menyimpan bearer token upstream di server, mengirim token tenant dari konfigurasi server, dan meneruskan route yang di-allowlist saja.
+## Node.js BFF
 
-Frontend tidak mengakses database. Layout, form, searchable select, toast, responsivitas, dan pagination existing dapat digunakan ulang.
+`core/server/bff.js` mengelola cookie `catalog.sid` (HttpOnly) dan `catalog.csrf`, session map server-side, origin/CSRF validation, route/method allowlist, role allowlist, serta proxy ke `REST_API`. BFF menambahkan `X-Tenant-Token` dari konfigurasi server dan bearer token Sanctum dari session map. Session disimpan dalam `Map` proses, bukan persistent shared store.
 
-## Domain dan approval
+## API Client dan identitas
 
-Domain saat ini adalah pengguna, perangkat daerah, dan permintaan. Permintaan memiliki workflow draft, submit, verify/reject, assignment, progress, complete, dan riwayat. Workflow tersebut dipakai modul lain; CRUD katalog baru harus langsung menyimpan perubahan setelah authorization backend tanpa menggunakan workflow permintaan.
+Model `ApiClient` menyimpan `name`, `client_key`, `token_hash`, `purpose`, status, expiry, audit penggunaan, dan `created_by`. Middleware membandingkan hash `X-Tenant-Token`, memvalidasi purpose/status/expiry. Purpose `frontend_bff` dan `developer_api` membedakan jenis client, sementara Sanctum dan Spatie membedakan pengguna dan haknya.
 
-## Infrastruktur
+## Database dan migration
 
-Compose memuat Nginx → PHP-FPM → Laravel dan MariaDB, serta frontend Node/BFF yang mengakses service Nginx. Source backend/frontend bind-mounted; vendor dan node_modules menggunakan named volume; data database menggunakan named volume. Tidak ada perubahan infrastruktur yang diperlukan untuk endpoint katalog.
+Migration katalog awal membuat kategori dan tabel peralatan; migration berurutan berikutnya menyesuaikan skema final global dan menambah purpose API Client. Source final model tidak memiliki relasi organisasi pada katalog. Database aktual tidak diperiksa, sehingga status migration dan data existing `NOT VERIFIED`.
+
+## Filament
+
+`BackofficePanelProvider` menggunakan path `/backoffice`. `User::canAccessPanel()` membatasi akses ke user aktif dengan role `developer`. Resource `ApiClientResource` juga memeriksa role Developer; action delete ditolak oleh policy. Panel masih mendaftarkan Dashboard dan widget akun/informasi. Tidak ada resource Filament untuk CRUD peralatan; Admin memakai Frontend, Viewer hanya membaca.
+
+## Deployment
+
+Compose menghubungkan Node Frontend ke Nginx (`REST_API=http://nginx`), Nginx ke PHP-FPM, serta PHP ke MariaDB. Service Frontend memakai port 5173 (juga 3000 dipetakan) dan Nginx port 8000. `.env` Backend harus disesuaikan sendiri; Compose tidak menjalankan migration/seeder.

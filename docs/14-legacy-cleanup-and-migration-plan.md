@@ -1,92 +1,42 @@
-# Legacy Cleanup and Migration Plan
+# 14 — Kondisi Database dan Rencana Migrasi
 
-## Overview
-This document outlines the cleanup and migration strategy for removing SPPPPAPD legacy dependencies from the existing Aplikasi Katalog Peralatan Kantor project. All changes are based on source code analysis only; no runtime verification was performed.
+## Skema akhir yang dituju source
 
-## What Was Removed
-- **perangkat_daerah_id** from `peralatan` model, migration, controller rules, form fields, API responses, and frontend forms.
-- **perangkat_daerah_id** from `users` model, migration, and controller rules.
-- **Role `god` and `operator`** from the role system; only `developer`, `admin`, and `viewer` remain.
-- **Legacy permission modules**: view/create/update/delete perangkat daerah, users, permintaan, and related administrative functions.
-- **PerangkatDaerahController**, **PermintaanController**, **UserController** API endpoints for legacy modules.
-- **Filament Resources**: Users, Permintaans, PerangkatDaerahs modules removed from admin panel.
-- **BFF route allowlist**: removed `/api/users`, `/api/permintaan`, `/api/perangkat-daerah` path rules.
-- **Seeder**: `UserSeeder`, `PerangkatDaerahSeeder` removed from `DatabaseSeeder`; replaced by `ProvisionCatalogUsersSeeder`.
-- **Backend routes**: removed legacy API groups for users, perangkat daerah, and permintaan.
-- **Frontend modules**: dashboard, permintaan, pengguna, perangkatdaerah, profil pages and navigation removed.
-- **BFF**: removed session cleanup/download functions, download filename logic, and associated timers.
-- **Vite config**: plugin name changed from `spppapd-bff` to `catalog-bff`.
-- **Titles and descriptions**: all references to `SPPPAPD` replaced with `Katalog Peralatan Kantor`.
+- `kategori`: `id`, `nama`, `slug`, `is_active`, timestamps; slug unique.
+- `peralatan`: `id`, `kategori_id`, `kode`, `nama`, `is_active`, timestamps; FK kategori restrict delete; kode unique global.
+- `api_clients`: identity key, token hash, status, purpose, expiry, last-used, creator, timestamps.
+- Role/permission: Spatie guard `web`; aplikasi menetapkan `developer`, `admin`, `viewer`.
 
-## Migration Plan
-Since runtime verification was prohibited, migration cannot be executed in this session. The following SQL/migration steps are recommended:
+Model akhir `Peralatan` hanya berelasi dengan Kategori. Kolom organisasi tidak termasuk domain katalog atau response API. Controller menolak atribut organisasi tak dikenal pada request mutasi.
 
-### 1. Database Migration (2026_12_17_000001_remove_organization_tenant_and_scope_api_clients.php) - Already created
-- Drop `perangkat_daerah_id` foreign key and column from `peralatan` table.
-- Drop unique index `peralatan_tenant_kode_unique` and replace with global unique on `kode`.
-- Drop `perangkat_daerah_id` from `users` table.
-- Add `purpose` column to `api_clients` table with default `frontend_bff`.
-- Update `RolePermissionSeeder` to only manage 3 roles and 4 catalog permissions.
+## Migration source yang tersedia
 
-### 2. Seeder Updates
-- Remove `PerangkatDaerahSeeder` and `UserSeeder` from `DatabaseSeeder`.
-- Add `ProvisionCatalogUsersSeeder` to seed only `admin`, `viewer`, `developer` roles with environment-configured credentials.
-- Update `RolePermissionSeeder` to only manage:
-  - `equipments.view`, `equipments.create`, `equipments.update`, `equipments.delete` permissions.
-  - Roles: `admin` (all 4 catalog), `developer` (`api.equipments.manage` only), `viewer` (`equipments.view` only).
-  - Explicitly revoke legacy permissions from developer/operator roles.
+1. `2026_12_16_000001_create_kategori_table.php`: membuat kategori.
+2. `2026_12_16_000002_create_peralatan_table.php`: schema historis awal peralatan.
+3. `2026_12_17_000001_remove_organization_tenant_and_scope_api_clients.php`: menghapus foreign key/index organisasi dari user dan peralatan, membuat unique global `peralatan.kode`, dan menambah `api_clients.purpose` dengan default `frontend_bff`.
 
-### 3. Backend Code Changes (already implemented)
-- `PeralatanController`: removed tenant query, `perangkat_daerah_id` rules, FK references, and format fields.
-- `KategoriController`: simplified role checks to allow admin/viewer only.
-- `AuthController`: token purpose validation, removed `god` check, renamed `tenantClient` scope.
-- `User.php` model: removed `perangkat_daerah` relation, `permintaanDibuat`, `permintaanDitangani`, `riwayatStatus` relations.
-- `ApiClient.php` model: added `purpose` field, updated `isValid()` to check purpose enum.
-- `ApiClientPolicy.php`: changed from `god` to `developer` role checks.
-- `AuthorizeEquipmentAccess.php` and `EnsureApiUserContext.php`: new middleware for purpose/role gating.
-- `bootstrap/app.php`: replaced `reject.god` with `client.user` and `catalog.access` aliases; removed `permission` alias.
-- `Routes/api.php`: removed legacy API groups; catalog routes use `catalog.access` middleware.
+Migration awal dipertahankan sebagai histori; final schema tercapai hanya setelah seluruh urutan migration berhasil. Cleanup migration tidak menghapus tabel/tableset database lainnya. Rollback mengembalikan kolom scope lama secara nullable dan composite index; perilaku rollback belum diuji.
 
-### 3. Frontend Code Changes (already implemented)
-- `PeralatanPage.jsx`: removed `isGlobalAdmin`, `departments` state, `perangkat_daerah_id` form fields, department column from table, and global admin conditional rendering.
-- `CatalogApp.jsx`: new minimal app shell with only equipment navigation and login role check for admin/viewer.
-- `bff.js`: simplified route rules to only `/api/kategori` and `/api/peralatan`; removed download/cleanup logic; renamed cookies; simplified `safeUser`; simplified role allowlist.
-- `routes.js`: simplified route resolution to only `equipment` and `login` pages.
-- `ui.js`: simplified `roleLabel` to 3 roles; simplified `fieldLabel` to catalog fields.
-- `Header.jsx`: changed breadcrumb title from `SPPPAPD` to `Katalog Peralatan`.
-- `LoginPage.jsx`: changed title/branding from `SPPPAPD` to `Katalog Peralatan Kantor`.
-- `vite.config.js`: plugin name change.
-- `dev.js`/`prod.js`: title updates.
+## Preflight wajib sebelum deployment
 
-### 4. Documentation Updates (already implemented)
-- All 14 docs updated to reflect new architecture.
-- Root `README.md` rewritten.
-- `backend/README.md` and `frontend/README.md` rewritten.
-- `docs/README.md` updated with new doc 14 entry.
+1. Buat backup database yang dapat dipulihkan dan rencana rollback yang disetujui Owner.
+2. Periksa duplicate `peralatan.kode` secara global. Migration unique akan gagal bila kode bentrok; source tidak menyediakan merge/pemetaan otomatis.
+3. Tinjau dampak pelepasan foreign key dan penghapusan kolom terhadap data lama. Tidak ada database access dalam task dokumentasi ini.
+4. Pastikan urutan migration pada DB sejalan dengan migration source; jangan menghapus/mengedit migration yang telah dipakai.
+5. Setelah approval, jadwalkan penerapan migration; jangan menjalankan reset atau seeder tanpa persetujuan.
+6. Tentukan provisioning API Client purpose `frontend_bff` untuk BFF dan client `developer_api` terpisah untuk developer.
+7. Tinjau bearer token lama: middleware sekarang menuntut ability purpose yang eksplisit; token lama mungkin tidak memenuhi konteks dan mungkin perlu login ulang.
+8. Siapkan environment vars provisioning akun jika `ProvisionCatalogUsersSeeder` memang akan digunakan. Satu akun hanya dibuat bila empat variabel username/email/password/name tersedia.
+9. Setelah Owner menyetujui, verifikasi data dan route runtime dengan prosedur deployment terpisah. Tidak ada migration/seeder/test/API request dijalankan sekarang.
 
-## What Must NOT Be Done (Verification Prohibitions)
-- Do NOT run PHPUnit/Pest tests.
-- Do NOT run migration `php artisan migrate`.
-- Do NOT run seeder `php artisan db:seed`.
-- Do NOT run npm lint or npm build.
-- Do NOT execute HTTP API requests to verify behavior.
-- Do NOT access the database.
-- Do NOT claim production-readiness based on source-only review.
+## Permission dan seed
 
-## Risks Remaining
-- Session BFF stored in memory; restart/replica without shared store loses sessions.
-- `X-Tenant-Token` still identifies API client but is no longer tied to `perangkat_daerah_id` scope.
-- Admin global retains cross-tenant read access per original design; business policy must confirm this is acceptable.
-- Legacy data in existing databases still contains `perangkat_daerah_id`; migration must handle data gracefully.
-- ESLint warnings from prior changes remain undocumented; source not re-linted per instructions.
+`DatabaseSeeder` memanggil RolePermissionSeeder, KategoriSeeder, ProvisionCatalogUsersSeeder. Role seeder membuat permission katalog dan Developer API secara additive serta mengatur grant role. KategoriSeeder memakai slug idempotent dan menandai kategori seed aktif. State database/permission cache saat ini tidak diketahui.
 
-## File List
-Created files (new):
-- `backend/database/migrations/2026_12_17_000001_remove_organization_tenant_and_scope_api_clients.php`
-- `backend/database/seeders/ProvisionCatalogUsersSeeder.php`
-- `frontend/core/modules/commons/app/CatalogApp.jsx`
-- `docs/14-legacy-cleanup-and-migration-plan.md`
+## Risiko dan status
 
-Modified files (already edited in prior steps):
-- `README.md`, `backend/README.md`, `frontend/README.md`, `docs/README.md`
-- All source code files listed in earlier diffs.
+- Global unique index mungkin berbenturan dengan data existing: `NOT VERIFIED`, perlu preflight.
+- Status schema di database dan apakah migration diterapkan: `NOT VERIFIED`.
+- Record API Client existing menerima purpose default BFF setelah migration, tetapi akses developer memerlukan purpose Developer API terpisah.
+- Tabel data historis dapat tetap berada di database; migration ini bukan instruksi untuk menghapus tabel lain.
+- Tak ada perubahan source maupun database yang dilakukan dalam dokumentasi Command ini.

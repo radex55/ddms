@@ -1,29 +1,47 @@
 # 04 — Desain Database
 
-## ERD target
+## Skema katalog akhir menurut migration source
 
-```text
-perangkat_daerah 1 ─── * peralatan * ─── 1 kategori
-users.perangkat_daerah_id ─── perangkat_daerah.id
-roles/permissions (Spatie) ─── model_has_roles / model_has_permissions
-```
+### `kategori`
 
-## Tabel existing yang dipertahankan
+| Kolom | Tipe / aturan source |
+|---|---|
+| `id` | BIGINT unsigned auto-increment primary key |
+| `nama` | VARCHAR(100), required |
+| `slug` | VARCHAR(120), unique |
+| `is_active` | BOOLEAN, default `true` |
+| `created_at`, `updated_at` | timestamps |
 
-- `users`: termasuk nullable `perangkat_daerah_id`.
-- `perangkat_daerah`: identitas organisasi yang menjadi tenant data katalog.
-- Tabel role/permission Spatie tetap mengikuti migration dan guard existing. Tidak mengaktifkan fitur teams.
+### `peralatan`
 
-## Tabel baru
+| Kolom | Tipe / aturan source |
+|---|---|
+| `id` | BIGINT unsigned auto-increment primary key |
+| `kategori_id` | BIGINT unsigned, FK ke `kategori.id`, restrict delete |
+| `kode` | VARCHAR(50), global unique index `peralatan_kode_unique` |
+| `nama` | VARCHAR(150), required |
+| `is_active` | BOOLEAN, default `true` |
+| `created_at`, `updated_at` | timestamps |
 
-`kategori`: primary key konvensi Laravel, nama, slug unik, timestamps. Data kategori dimasukkan melalui seeder idempotent (`updateOrCreate` berdasarkan slug). Kategori adalah referensi global yang dipakai oleh semua tenant.
+Relasi model: `Peralatan belongsTo Kategori`; `Kategori hasMany Peralatan`. Status keduanya di-cast boolean. Kategori tidak dihapus jika masih direferensikan oleh peralatan karena FK restrict.
 
-`peralatan`: primary key, `perangkat_daerah_id` (FK ke perangkat_daerah, restrict delete), `kategori_id` (FK ke kategori, restrict delete), `kode`, `nama`, `is_active` boolean, timestamps. Unique constraint gabungan (`perangkat_daerah_id`, `kode`) mencegah kode ganda dalam organisasi yang sama; index tenant dan kategori membantu query relasi.
+## API Client
 
-Tidak menambah soft delete karena spesifikasi tidak memintanya dan belum ada konvensi katalog existing. Delete langsung hanya diizinkan bagi Admin.
+Tabel `api_clients` menyimpan `name`, `client_key` unique, `token_hash` unique, `is_active`, `expires_at`, `last_used_at`, `created_by`, timestamps. Migration lanjutan menambahkan `purpose` VARCHAR(32), default `frontend_bff`; source mengenali `frontend_bff` dan `developer_api`. Token plaintext tidak disimpan; model menyembunyikan `token_hash`.
 
-## Validasi dan scope
+## Index dan constraint
 
-Validasi `Rule::unique` dibatasi ke `perangkat_daerah_id`; saat update, ignore hanya ID peralatan yang sedang diubah. Query baca/mutasi tenant-scoped berdasarkan `perangkat_daerah_id` user. Admin global tanpa organisasi menggunakan tenant yang dipilih dan tidak menyimpan record tanpa tenant. Foreign key dan unique index menjadi lapisan konsistensi database tambahan.
+- `kategori.slug`: unique.
+- `peralatan.kode`: unique global setelah migration cleanup.
+- `peralatan.kategori_id`: foreign key dengan `restrictOnDelete`; migration source tidak mendefinisikan index business tambahan secara eksplisit selain dukungan FK database.
+- API Client `client_key` dan `token_hash`: unique; `is_active` di-index pada migration awal.
 
-Migration hanya menambah tabel baru; tidak mengubah atau menghapus data/tabel existing. Migration tidak dijalankan dalam pengerjaan ini.
+## Seeder
+
+`KategoriSeeder` memakai `updateOrCreate` berdasarkan slug untuk enam kategori source dan menetapkan aktif. `DatabaseSeeder` memanggil RolePermissionSeeder, KategoriSeeder, dan ProvisionCatalogUsersSeeder. Seeder akun memerlukan empat variabel environment untuk masing-masing role (`USERNAME`, `EMAIL`, `PASSWORD`, `NAME`) dan melewati akun jika ada yang tidak tersedia.
+
+## Migration dan status database
+
+Migration awal tabel peralatan menyimpan foreign key organisasi dan unique komposit; migration `2026_12_17_000001_remove_organization_tenant_and_scope_api_clients.php` melepas field/index tersebut, menambah unique global `kode`, dan menambahkan purpose API Client. Kolom itu bukan bagian dari model atau API katalog akhir; controller secara eksplisit melarang atribut organisasi pada payload.
+
+Migration belum dijalankan. Existing database dapat gagal ketika unique global ditambahkan jika kode sama dipakai lebih dari sekali pada record lama. Periksa data/backup dan rencana pemetaan sebelum deployment; jangan menganggap schema aktual telah sesuai dengan model.
