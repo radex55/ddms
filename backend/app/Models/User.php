@@ -20,6 +20,7 @@ class User extends Authenticatable implements HasName, FilamentUser
         'username',
         'email',
         'password',
+        'is_active',
     ];
 
     protected $hidden = [
@@ -38,7 +39,12 @@ class User extends Authenticatable implements HasName, FilamentUser
 
     public function canAccessPanel(Panel $panel): bool
     {
-        return $this->is_active && $this->hasRole('developer');
+        $roles = $this->getRoleNames();
+
+        return $panel->getId() === 'backoffice'
+            && $this->is_active
+            && $roles->count() === 1
+            && $roles->contains('developer');
     }
 
     public function getFilamentName(): string

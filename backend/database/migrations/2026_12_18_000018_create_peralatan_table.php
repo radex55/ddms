@@ -10,19 +10,13 @@ return new class extends Migration
     {
         Schema::create('peralatan', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('perangkat_daerah_id')
-                ->constrained('perangkat_daerah')
-                ->restrictOnDelete();
             $table->foreignId('kategori_id')
                 ->constrained('kategori')
                 ->restrictOnDelete();
-            $table->string('kode', 50);
+            $table->string('kode', 50)->unique();
             $table->string('nama', 150);
             $table->boolean('is_active')->default(true);
             $table->timestamps();
-
-            $table->unique(['perangkat_daerah_id', 'kode'], 'peralatan_tenant_kode_unique');
-            $table->index(['perangkat_daerah_id', 'kategori_id']);
         });
     }
 

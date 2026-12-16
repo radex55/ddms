@@ -9,22 +9,22 @@ class ApiClientPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->hasRole('developer');
+        return $this->canManage($user);
     }
 
     public function view(User $user, ApiClient $apiClient): bool
     {
-        return $user->hasRole('developer');
+        return $this->canManage($user);
     }
 
     public function create(User $user): bool
     {
-        return $user->hasRole('developer');
+        return $this->canManage($user);
     }
 
     public function update(User $user, ApiClient $apiClient): bool
     {
-        return $user->hasRole('developer');
+        return $this->canManage($user);
     }
 
     public function delete(User $user, ApiClient $apiClient): bool
@@ -35,5 +35,14 @@ class ApiClientPolicy
     public function deleteAny(User $user): bool
     {
         return false;
+    }
+
+    private function canManage(User $user): bool
+    {
+        $roles = $user->getRoleNames();
+
+        return $user->is_active
+            && $roles->count() === 1
+            && $roles->contains('developer');
     }
 }

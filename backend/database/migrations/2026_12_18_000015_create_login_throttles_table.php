@@ -10,18 +10,11 @@ return new class extends Migration
     {
         Schema::create('login_throttles', function (Blueprint $table) {
             $table->id();
-
-            $table->char('username_hash', 64)->unique();
-
-            $table->unsignedTinyInteger('failed_attempts')->default(0);
-
-            $table->timestamp('locked_until')->nullable();
-
+            $table->string('username_hash', 64)->unique();
+            $table->unsignedSmallInteger('failed_attempts')->default(0);
+            $table->timestamp('locked_until')->nullable()->index();
             $table->timestamp('last_attempt_at')->nullable();
-
             $table->timestamps();
-
-            $table->index('locked_until');
         });
     }
 

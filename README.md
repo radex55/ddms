@@ -5,9 +5,9 @@ Aplikasi untuk melihat dan mengelola katalog peralatan kantor. Backend Laravel m
 ## Fitur utama
 
 - Admin dan Viewer login melalui Frontend.
-- Admin dapat melihat, menambah, mengubah, dan menghapus peralatan melalui BFF.
-- Viewer hanya dapat melihat daftar peralatan melalui Frontend.
-- Developer menggunakan REST API dengan API Client ber-purpose `developer_api` dan mengelola API Client melalui `/backoffice`.
+- Admin dapat mengelola katalog peralatan dan akun Admin/Viewer melalui Frontend/BFF.
+- Viewer hanya dapat melihat daftar peralatan melalui Frontend; tidak dapat membuka atau memakai endpoint pengelolaan pengguna.
+- Developer menggunakan REST API dengan API Client purpose `developer_api` dan mengelola API Client melalui `/backoffice`; Admin tidak dapat mengelola akun Developer.
 - Kategori memiliki nama, slug, dan status aktif; data awal disediakan oleh seeder.
 - Kode peralatan unik secara global. Tidak ada approval workflow atau halaman detail terpisah pada Frontend.
 
@@ -32,7 +32,7 @@ Developer
   -> Filament /backoffice untuk pengelolaan API Client
 ```
 
-`X-Tenant-Token` adalah identitas client komunikasi Frontend/Backend atau integrasi API; token tersebut bukan identitas pengguna dan bukan permission resource. Backend memvalidasi token API Client, pengguna/token Sanctum, purpose client, role, dan permission secara terpisah. BFF menyimpan bearer token Backend dalam memory/session map server-side; browser tidak menerima bearer token Backend dan tidak mengakses database.
+`X-Tenant-Token` adalah identitas client komunikasi Frontend/Backend atau integrasi API; token tersebut bukan identitas pengguna dan bukan permission resource. Backend memvalidasi token API Client, pengguna/token Sanctum, purpose client, role, dan permission secara terpisah. BFF menyimpan bearer token Backend dalam memory/session map server-side; browser tidak menerima bearer token Backend dan tidak mengakses database. `DatabaseSeeder` aktual hanya menjalankan role/permission, akun, dan kategori; tidak ada API Client atau tenant-token seed. Maka username/password demo berasal dari source, tetapi keberhasilan login tetap bergantung pada API Client valid yang tersedia di database dan belum diverifikasi.
 
 ## Role dan hak akses
 
@@ -40,12 +40,24 @@ Developer
 |---|---|---|---|
 | Login Frontend | Tidak | Ya | Ya |
 | Melihat katalog melalui Frontend | Tidak | Ya | Ya |
-| CRUD melalui Frontend | Tidak | Ya | Tidak |
+| Mengelola katalog melalui Frontend | Tidak | Ya, sesuai permission | Tidak |
+| Mengelola akun Admin/Viewer melalui Frontend | Tidak | Ya, `users.manage` | Tidak |
 | REST API | Ya, sesuai permission dan client `developer_api` | Melalui BFF | Melalui BFF |
 | `/backoffice` | Ya | Tidak | Tidak |
-| Mengelola API Client di Filament | Ya | Tidak | Tidak |
+| Mengelola API Client dan katalog di Filament | Ya | Tidak | Tidak |
+| Mengelola akun Developer | Developer tidak dikelola lewat Frontend | Tidak | Tidak |
 
-Role aplikasi: `developer`, `admin`, `viewer`. Permission katalog: `equipments.view`, `equipments.create`, `equipments.update`, `equipments.delete`. Developer menggunakan permission API terpisah `api.equipments.manage`, bukan permission Admin. Pemeriksaan `/backoffice` juga ditegakkan oleh `User::canAccessPanel()` di Backend.
+Role aplikasi: `developer`, `admin`, `viewer`. Permission katalog: `equipments.view`, `equipments.create`, `equipments.update`, `equipments.delete`; permission pengelolaan pengguna `users.manage` hanya diberikan kepada `admin`. Developer menggunakan permission API terpisah `api.equipments.manage`. User admin hanya dapat mengelola akun ber-role `admin` atau `viewer`; endpoint dan query Backend menolak akun ber-role `developer`. Pemeriksaan `/backoffice` ditegakkan oleh `User::canAccessPanel()` di Backend.
+
+### Akun development dari `DefaultUserSeeder`
+
+| Role | Username | Password |
+|---|---|---|
+| Developer | `developer` | `developer` |
+| Admin | `admin` | `admin` |
+| Viewer | `viewer` | `viewer` |
+
+Akun ini hanya untuk development lokal dan harus diganti sebelum deployment. Nilai tersebut berasal dari seeder; database aktual tidak diperiksa.
 
 ## Data dan API
 
@@ -54,21 +66,30 @@ Tabel katalog akhir yang dituju:
 - `kategori`: `id`, `nama`, `slug`, `is_active`, timestamps.
 - `peralatan`: `id`, `kategori_id`, `kode`, `nama`, `is_active`, timestamps.
 
-`kategori_id` memiliki foreign key ke kategori; `kode` memiliki unique index global. Route katalog:
+`kategori_id` memiliki foreign key ke kategori; `kode` memiliki unique index global.
 
 | Method | Path | Akses |
 |---|---|---|
-| GET | `/api/kategori` | Admin/Viewer melalui BFF; Developer dengan client API Developer |
-| GET | `/api/peralatan?page=1&per_page=25` | Admin/Viewer melalui BFF; Developer dengan client API Developer |
-| POST | `/api/peralatan` | Admin melalui BFF; Developer dengan client API Developer |
-| PUT/PATCH | `/api/peralatan/{id}` | Admin melalui BFF; Developer dengan client API Developer |
-| DELETE | `/api/peralatan/{id}` | Admin melalui BFF; Developer dengan client API Developer |
+| GET | `/api/kategori` | Admin/Viewer melalui BFF; Developer API langsung |
+| GET | `/api/kategori/{id}` | Admin/Viewer/Developer melalui REST langsung; tidak diteruskan BFF |
+| POST | `/api/kategori` | Admin/Developer melalui REST langsung; tidak tersedia melalui BFF (pengelolaan UI memakai Filament) |
+| PUT/PATCH | `/api/kategori/{id}` | Admin/Developer melalui REST langsung; tidak tersedia melalui BFF (pengelolaan UI memakai Filament) |
+| DELETE | `/api/kategori/{id}` | Admin/Developer melalui REST langsung; tidak tersedia melalui BFF (pengelolaan UI memakai Filament) |
+| GET | `/api/peralatan?page=1&per_page=25` | Admin/Viewer melalui BFF; Developer API langsung |
+| GET | `/api/peralatan/{id}` | Admin/Viewer/Developer melalui REST langsung; tidak diteruskan BFF |
+| POST | `/api/peralatan` | Admin melalui BFF; Developer API langsung |
+| PUT/PATCH | `/api/peralatan/{id}` | Admin melalui BFF; Developer API langsung |
+| DELETE | `/api/peralatan/{id}` | Admin melalui BFF; Developer API langsung |
+| GET | `/api/users?page=1&per_page=15&q=...` | Admin saja; melalui BFF dan permission `users.manage` |
+| POST | `/api/users` | Admin saja; melalui BFF dan permission `users.manage` |
+| PUT/PATCH | `/api/users/{id}` | Admin saja; melalui BFF dan permission `users.manage` |
+| DELETE | `/api/users/{id}` | Admin saja; melalui BFF dan permission `users.manage` |
 
-Tidak ada route `GET /api/peralatan/{id}` saat ini; form edit menggunakan record dari daftar. API mengembalikan envelope `success`, `message`, `data`, dan `errors`. Kode duplikat menghasilkan 422 pada field `kode`.
+BFF hanya meneruskan endpoint yang diizinkan pada `frontend/core/server/bff.js`. Endpoint pengelolaan pengguna tidak diizinkan untuk Viewer, dan backend juga memvalidasi purpose API Client, Sanctum ability, role, serta permission. Payload akun hanya menerima role `admin`/`viewer`; hasil pencarian menyembunyikan akun Developer. API mengembalikan envelope `success`, `message`, `data`, dan `errors`; validasi menghasilkan 422.
 
 ## Filament `/backoffice`
 
-URL panel adalah `/backoffice`. Hanya user aktif dengan role `developer` yang lolos `User::canAccessPanel()`. Admin dan Viewer tidak diizinkan masuk. Resource yang dipertahankan adalah API Client; Filament bukan jalur CRUD peralatan untuk Admin. Admin mengelola katalog di Frontend melalui BFF.
+URL panel adalah `/backoffice`. Hanya user aktif dengan tepat satu role `developer` yang lolos `User::canAccessPanel()`; Backend menegakkan pembatasan ini. Resource Filament meliputi User, Kategori, Peralatan, API Client, dan Login Throttles. Resource User tidak menampilkan atau menawarkan role Developer, sehingga akun Developer tidak dapat dikelola melalui form. Login Throttles bersifat informasi saja selain aksi reset/unlock yang mengunci record di transaksi dan mencatat actor, record, hash identitas, serta nilai sebelumnya ke log aplikasi. Tidak ada CRUD langsung untuk tabel throttle. Admin mengelola pengguna dan katalog melalui Frontend/BFF; Developer tidak diberi akses pengelolaan pengguna Frontend.
 
 ## Struktur repository
 

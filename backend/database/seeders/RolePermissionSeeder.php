@@ -27,6 +27,7 @@ class RolePermissionSeeder extends Seeder
             'equipments.update',
             'equipments.delete',
             'api.equipments.manage',
+            'users.manage',
         ];
 
         foreach ($permissions as $permission) {
@@ -57,41 +58,15 @@ class RolePermissionSeeder extends Seeder
             'guard_name' => $guard,
         ]);
 
-        // Remove only obsolete SPPPAPD role identities.
-        Role::query()
-            ->where('guard_name', $guard)
-            ->whereIn('name', ['god', 'operator'])
-            ->delete();
-
-        $catalogPermissions = [
+        $admin->syncPermissions([
             'equipments.view',
             'equipments.create',
             'equipments.update',
             'equipments.delete',
-        ];
-
-        $admin->givePermissionTo($catalogPermissions);
-        $developer->givePermissionTo(['api.equipments.manage']);
-        $developer->revokePermissionTo($catalogPermissions);
-        $viewer->givePermissionTo(['equipments.view']);
-        $viewer->revokePermissionTo([
-            'equipments.create',
-            'equipments.update',
-            'equipments.delete',
+            'users.manage',
         ]);
-
-        // Remove only permissions that belonged to retired SPPPAPD modules.
-        Permission::query()
-            ->where('guard_name', $guard)
-            ->whereIn('name', [
-                'view perangkat daerah', 'create perangkat daerah', 'update perangkat daerah', 'delete perangkat daerah',
-                'view users', 'create users', 'update users', 'delete users',
-                'view all permintaan', 'view own permintaan', 'view assigned permintaan', 'create permintaan',
-                'update own permintaan', 'delete own permintaan', 'verify permintaan', 'reject permintaan',
-                'set priority', 'assign developer', 'update assigned status', 'add progress note',
-                'view riwayat status',
-            ])
-            ->delete();
+        $developer->syncPermissions(['api.equipments.manage']);
+        $viewer->syncPermissions(['equipments.view']);
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
     }

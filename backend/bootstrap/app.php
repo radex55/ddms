@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\AuthorizeEquipmentAccess;
+use App\Http\Middleware\AuthorizeUserManagement;
 use App\Http\Middleware\EnsureApiUserContext;
 use App\Http\Middleware\ValidateTenantToken;
 use App\Support\ApiResponse;
@@ -29,6 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'tenant' => ValidateTenantToken::class,
             'client.user' => EnsureApiUserContext::class,
             'catalog.access' => AuthorizeEquipmentAccess::class,
+            'users.manage' => AuthorizeUserManagement::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

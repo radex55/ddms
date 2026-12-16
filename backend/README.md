@@ -1,92 +1,97 @@
-# Backend — Aplikasi Katalog Peralatan Kantor
+# Backend — Katalog Peralatan Kantor
 
-Backend adalah aplikasi Laravel REST API dan panel Filament pada `backend/`. Source manifest menyatakan PHP `^8.5`, Laravel `^13.17`, Sanctum `^4`, Spatie Laravel Permission `^8`, dan Filament 5. Konfigurasi dependency juga masih mencantumkan Filament Shield dan Media Library; kebutuhan runtime kedua package tersebut belum ditinjau ulang dalam task dokumentasi ini.
+Backend adalah Laravel REST API dengan Sanctum, Spatie Permission, dan Filament. Seluruh endpoint REST berada di `/api`; panel Developer tersedia di `/backoffice`.
 
-## Tanggung jawab
+## Arsitektur akses
 
-- REST API untuk autentikasi, kategori, dan CRUD katalog peralatan.
-- Validasi payload dan otorisasi di Backend.
-- Validasi identitas API Client melalui `X-Tenant-Token`.
-- Penyediaan panel `/backoffice` khusus Developer untuk mengelola API Client.
-- MariaDB melalui Docker Compose atau koneksi database yang dikonfigurasi di `.env`.
+Request REST yang dilindungi memerlukan `X-Tenant-Token`, Sanctum bearer token, dan konteks API Client yang sesuai. Token tenant di-hash SHA-256 di database. API Client memisahkan tujuan `frontend_bff` dan `developer_api`; token Sanctum memisahkan ability `frontend-bff` dan `developer-api`.
 
-## Authentication dan API Client
+- `frontend_bff`: login hanya untuk `admin` dan `viewer`; dipakai BFF frontend.
+- `developer_api`: login hanya untuk `developer`; akses langsung Developer API.
+- `X-Tenant-Token` mengenali API Client, bukan menggantikan autentikasi atau permission user.
 
-Semua route API memerlukan `X-Tenant-Token`; route terautentikasi juga memerlukan Sanctum bearer token. `ValidateTenantToken` melakukan hash SHA-256 atas token, mencari API Client, memeriksa `is_active`, expiry dan purpose, lalu menyimpan client ke atribut request `tenantClient`.
-
-API Client purpose yang diterima:
-
-- `frontend_bff`: komunikasi BFF. Login hanya menerima role `admin` atau `viewer`; token Sanctum diberi ability `frontend-bff`.
-- `developer_api`: komunikasi integrasi Developer. Login hanya menerima role `developer`; token Sanctum diberi ability `developer-api`.
-
-Tiga pemeriksaan berbeda harus dipenuhi: identitas pengguna dan role, API Client purpose/token `X-Tenant-Token`, serta permission/ability atas resource. `X-Tenant-Token` tidak menggantikan autentikasi pengguna.
-
-Route protected memakai `tenant`, `auth:sanctum`, dan `client.user`. Route katalog memakai `catalog.access:{view|create|update|delete}`. API login memakai `tenant` dan `throttle:10,1`; AuthController juga menerapkan penghitung kegagalan akun (lima kegagalan memicu lock 24 jam) dan token Sanctum berlaku 30 hari menurut source.
+Tidak ada `ApiClientSeeder` pada source saat ini dan `DatabaseSeeder` tidak membuat row API Client. Middleware `tenant` hanya menerima `X-Tenant-Token` yang hash-nya sudah tercatat pada `api_clients`; nilai token tidak dapat disimpulkan atau diuji dari repository saja. Jangan menganggap contoh token default aktif pada database.
 
 ## Role dan permission
 
-Role aplikasi yang dibuat oleh `RolePermissionSeeder`: `developer`, `admin`, `viewer`.
+Seeder membuat tepat tiga role dan menyinkronkan permission agar dapat dijalankan berulang:
 
 | Role | Permission |
 |---|---|
-| `admin` | `equipments.view`, `equipments.create`, `equipments.update`, `equipments.delete` |
+| `developer` | `api.equipments.manage` |
+|| `admin` | `equipments.view`, `equipments.create`, `equipments.update`, `equipments.delete`, `users.manage` |
 | `viewer` | `equipments.view` |
-| `developer` | `api.equipments.manage` untuk akses katalog melalui API client `developer_api` |
 
-`RolePermissionSeeder` memakai guard `web`, `firstOrCreate` untuk permission/role, grant additive, dan revoke permission katalog yang membatasi Viewer/Developer. Existing database belum diperiksa; jumlah role dan assignment aktual belum dapat dipastikan dari source.
+`catalog.access:{view|create|update|delete}` memeriksa purpose API Client, role, Sanctum ability, dan Spatie permission. `users.manage` hanya diberikan kepada Admin; endpoint pengelolaan pengguna membatasi data ke role `admin`/`viewer`, tidak mengembalikan akun Developer, dan menolak perubahan terhadap akun sendiri yang menurunkan akses atau menghapus akun. Viewer tidak memiliki permission tersebut.
+## Akun awal
 
+`DefaultUserSeeder` membuat akun aktif dengan password yang di-hash Laravel:
+
+| Role | Username | Password |
+|---|---|---|
+| `developer` | `developer` | `developer` |
+| `admin` | `admin` | `admin` |
+| `viewer` | `viewer` | `viewer` |
+
+Akun demo ini harus diganti sebelum deployment non-lokal. Seeder mengidentifikasi akun berdasarkan username dan menyinkronkan role, sehingga tidak membuat baris akun duplikat ketika dijalankan lagi.
+
+`DatabaseSeeder` hanya memanggil `RolePermissionSeeder`, `DefaultUserSeeder`, dan `KategoriSeeder`; source saat ini tidak membuat API Client otomatis. Akun demo hanya sesuai nilai seeder, bukan bukti akun tersebut ada pada database yang sedang berjalan.
 ## REST API
 
-`routes/api.php` mendefinisikan:
+Request REST menggunakan `Accept: application/json`. Login perlu `X-Tenant-Token`; endpoint lain memerlukan juga `Authorization: Bearer <Sanctum token>`.
+
+| Method | Path | Akses | Keterangan |
+|---|---|---|---|
+| POST | `/api/login` | API Client valid | Login; body `username`, `password`, `device_id` UUID, opsional `device_name` |
+| POST | `/api/logout` | User terautentikasi | Cabut token aktif |
+| GET | `/api/me` | User terautentikasi | Profil dan role |
+| GET | `/api/kategori` | Admin, Viewer, Developer API | Daftar kategori aktif |
+| GET | `/api/kategori/{id}` | Admin, Viewer, Developer API | Detail kategori; kategori nonaktif disembunyikan dari Viewer |
+| POST | `/api/kategori` | Admin, Developer API | Buat kategori: `nama`, `slug`, opsional `is_active` |
+| PUT/PATCH | `/api/kategori/{id}` | Admin, Developer API | Perbarui kategori |
+| DELETE | `/api/kategori/{id}` | Admin, Developer API | Hapus; ditolak dengan 409 jika kategori masih dipakai peralatan |
+| GET | `/api/peralatan` | Admin, Viewer, Developer API | Daftar paginated (`page`, `per_page`) |
+| GET | `/api/peralatan/{id}` | Admin, Viewer, Developer API | Detail peralatan |
+| POST | `/api/peralatan` | Admin, Developer API | Buat peralatan |
+| PUT/PATCH | `/api/peralatan/{id}` | Admin, Developer API | Perbarui peralatan |
+| DELETE | `/api/peralatan/{id}` | Admin, Developer API | Hapus peralatan |
+
+Payload peralatan: `kode`, `nama`, `kategori_id`, `is_active`. Kode unik global; kategori harus aktif. Respons API menggunakan envelope `success`, `message`, `data`, dan `errors` bila sesuai. Validasi menghasilkan 422; autentikasi/API Client invalid 401; akses ditolak 403.
+
+### Pengelolaan pengguna
+
+Semua route berikut memerlukan `X-Tenant-Token`, bearer Sanctum, API Client purpose `frontend_bff`, ability `frontend-bff`, role `admin`, dan permission `users.manage`:
 
 | Method | Path | Keterangan |
 |---|---|---|
-| POST | `/api/login` | Login melalui API Client yang sesuai purpose |
-| POST | `/api/logout` | Revoke current Sanctum token |
-| GET | `/api/me` | User terautentikasi |
-| GET | `/api/kategori` | Kategori aktif (`data.items`: `id`, `nama`) |
-| GET | `/api/peralatan?page=1&per_page=25` | Daftar paginated, `data.items` dan `data.meta` |
-| POST | `/api/peralatan` | Buat peralatan |
-| PUT/PATCH | `/api/peralatan/{id}` | Update langsung |
-| DELETE | `/api/peralatan/{id}` | Hapus langsung |
+| GET | `/api/users?page=1&per_page=15&q=...` | Cari/paginasi; hasil hanya Admin/Viewer |
+| POST | `/api/users` | Buat akun; field wajib `nama`, `username`, `email`, `password`, `role`; `is_active` opsional |
+| PUT/PATCH | `/api/users/{id}` | Ubah field; password opsional, role hanya `admin`/`viewer` |
+| DELETE | `/api/users/{id}` | Hapus akun non-Developer; akun sendiri tidak dapat dihapus |
 
-Tidak ada GET detail `/api/peralatan/{id}`. Payload mutasi memuat `kode`, `nama`, `kategori_id`, `is_active`. Backend memvalidasi kode unik global, kategori aktif, nama, dan status. Key payload organisasi yang tidak didukung dinyatakan `prohibited`. Update mengabaikan record itu sendiri saat pengecekan unique kode. Unique-index collision dipetakan ke 422 pada `errors.kode`.
+Username maksimal 50 karakter dan unik; email unik; password minimal 8 karakter. Admin tidak dapat melihat, membuat, mengubah, atau menghapus akun Developer melalui endpoint ini. Backend membatasi target melalui query, bukan hanya validasi form.
 
-Envelope standar dibuat oleh `ApiResponse`: `success`, `message`, optional `data`, dan optional `errors`. Metadata pagination berada di `data.meta`. Exception API dipetakan ke JSON pada `bootstrap/app.php`.
+BFF berjalan di service Frontend dan memiliki origin/cookie/CSRF routes sendiri. BFF memakai `REST_API` dan `TOKEN_TENANT`/`TENANT_TOKEN` untuk meneruskan request ke Laravel; allowlist BFF mencakup hanya route pengguna di atas dan menolaknya untuk Viewer. Daftar endpoint BFF tidak identik dengan seluruh route REST; bedakan `base_url` Backend dari `bff_base_url` Frontend.
 
-## Database dan seeder
+## Filament
 
-Skema final setelah seluruh migration diterapkan:
+Panel Filament `/backoffice` hanya dapat diakses oleh user aktif dengan tepat satu role `developer`; `User::canAccessPanel()` dan setiap Resource menerapkan pemeriksaan Backend. Resource yang tersedia: User, Kategori, Peralatan, API Client, dan Login Throttles. Resource User tidak menampilkan akun Developer dan hanya menyediakan role Admin/Viewer. Admin dan Viewer tidak dapat masuk panel. Login Throttles bukan data CRUD: sumbernya tabel `login_throttles`, identitas disimpan sebagai SHA-256 username/user ID; kegagalan dihitung dalam transaksi dengan `lockForUpdate`, dikunci 24 jam setelah 5 kegagalan, lalu bisa reset otomatis setelah kedaluwarsa atau login berhasil. Filament menampilkan data dan memberi aksi reset/unlock terkonfirmasi; perubahan dikunci di transaksi dan dicatat pada log aplikasi. Selain itu, route login memiliki middleware `throttle:10,1` yang memakai cache store aktif (`CACHE_STORE`, default `database` di `.env.example`); counter middleware tersebut tidak tersimpan di `login_throttles` dan tidak di-reset dari panel.
+## Database dan migration
 
-- `kategori`: BIGINT `id`, `nama` VARCHAR(100), `slug` VARCHAR(120) unique, `is_active` boolean default true, timestamps.
-- `peralatan`: BIGINT `id`, `kategori_id` foreign key restrict delete, `kode` VARCHAR(50) unique global, `nama` VARCHAR(150), `is_active` boolean default true, timestamps.
-- `api_clients`: memiliki identitas, hash token, state/expiry/audit; migration lanjutan menambahkan `purpose` VARCHAR(32) default `frontend_bff`.
+Compose mendefinisikan service MariaDB `mariadb` dengan database `db_ddms`, username `user_ddms`, password `password_ddms`, dan port container `3306` (port host `3307`); root password Compose adalah `root_ddms`. Untuk Laravel di container PHP gunakan `DB_CONNECTION=mysql`, `DB_HOST=mariadb`, `DB_PORT=3306`, `DB_DATABASE=db_ddms`, `DB_USERNAME=user_ddms`, `DB_PASSWORD=password_ddms`. Untuk koneksi dari host gunakan `127.0.0.1:3307`. File `.env.example` Backend saat ini masih default SQLite, jadi nilai MySQL tersebut perlu diatur pada `.env` secara eksplisit. Kredensial ini mengikuti konfigurasi development lokal Compose dan bukan untuk production.
 
-Migration create peralatan yang lebih awal masih mencatat foreign key/index organisasi. Migration `2026_12_17_000001_remove_organization_tenant_and_scope_api_clients.php` menghapus binding tersebut dan membuat unique global pada `kode`. Jangan menjalankan migration terhadap data existing sebelum memeriksa tabrakan kode dan menyiapkan backup; rincian ada di `../docs/14-legacy-cleanup-and-migration-plan.md`.
+Setiap migration create membuat satu tabel. Tabel katalog:
 
-`KategoriSeeder` memakai `updateOrCreate` berdasarkan slug dan mengaktifkan kategori seed. `DatabaseSeeder` menjalankan `RolePermissionSeeder`, `KategoriSeeder`, lalu `ProvisionCatalogUsersSeeder`. Seeder akun hanya melakukan provisioning jika seluruh `CATALOG_<ROLE>_USERNAME`, `_EMAIL`, `_PASSWORD`, dan `_NAME` tersedia; tidak ada nilai credential yang disediakan oleh dokumentasi ini.
+- `kategori`: id, nama, slug unik, is_active, timestamps.
+- `peralatan`: id, kategori_id FK ke `kategori` dengan restrict-on-delete, kode unik global, nama, is_active, timestamps.
 
-Tidak ada migration/seeder yang dijalankan dalam pekerjaan dokumentasi ini.
+Tabel lain yang dipakai aplikasi/framework: `users`, `cache`, `cache_locks`, `sessions`, `password_reset_tokens`, `jobs`, `job_batches`, `failed_jobs`, `personal_access_tokens`, `permissions`, `roles`, `model_has_permissions`, `model_has_roles`, `role_has_permissions`, `login_throttles`, `api_clients`.
 
-## Filament `/backoffice`
+`api_clients.created_by` nullable FK ke `users`; `token_hash` dan `client_key` unik. Spatie teams nonaktif. Tidak ada kolom organisasi pada tabel/model bisnis katalog.
 
-Panel didefinisikan di `BackofficePanelProvider` dengan path `/backoffice`. Akses panel ditegakkan oleh `User::canAccessPanel()` dan hanya user aktif ber-role `developer` yang lolos; `ApiClientResource::canAccess()` juga memeriksa role Developer. Admin dan Viewer tidak dapat menggunakan panel.
+## Postman
 
-Developer menggunakan Filament untuk membuat, melihat, mengubah, mengaktifkan/menonaktifkan, atau merotasi API Client sesuai action/resource yang tersedia. Token plaintext ditampilkan hanya melalui notifikasi saat pembuatan/rotasi; model menyimpan hash token. Policy menolak delete API Client. Filament bukan UI CRUD peralatan bagi Admin: Admin mengelola data melalui Frontend/BFF; Viewer hanya membaca melalui Frontend.
+Impor `../docs/postman.json`. Collection memisahkan `base_url` Backend dari `bff_base_url` Frontend. User management memiliki skenario REST dan BFF untuk login Admin, daftar/pencarian, create/update/delete, serta penolakan Viewer. Buat/select Postman Environment agar cookie BFF dan variable token/record dapat disimpan. Seeder `DatabaseSeeder` saat ini tidak membuat API Client; isi `tenant_token` dan `developer_tenant_token` dengan token valid yang tersedia pada environment, jangan memakai nilai tebakan.
+## Batas verifikasi
 
-## Konfigurasi dan deployment
-
-`backend/.env.example` default ke SQLite. Docker Compose menyediakan MariaDB, tetapi `.env` Backend harus menunjuk ke service/database yang benar. Simpan `APP_KEY`, password, dan token hanya pada environment yang sesuai; jangan commit `.env`.
-
-Source-only setup references:
-
-```sh
-docker compose up -d --build
-docker compose exec php composer install
-```
-
-Key generation, migration, dan seeder harus dilakukan hanya setelah konfigurasi dan dampak data ditinjau serta Owner menyetujui deployment. Perintah-perintah tersebut tidak dijalankan dalam sesi dokumentasi ini.
-
-## Status
-
-Model, route, controller, permission middleware, migration, seeder, Filament authorization, dan kontrak response telah ditinjau dari source. Runtime auth, permission rows, database schema/data, dan deployment `NOT VERIFIED`.
+Dokumen ini mencerminkan source dan konfigurasi. Tidak ada database, migration, seeder, test, build, lint, atau HTTP request yang dijalankan untuk refaktor ini; runtime dan schema terpasang belum diverifikasi.

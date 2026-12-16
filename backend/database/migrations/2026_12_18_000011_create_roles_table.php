@@ -8,20 +8,17 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('perangkat_daerah', function (Blueprint $table) {
+        Schema::create('roles', function (Blueprint $table) {
             $table->id();
-            $table->string('nama', 150);
-            $table->string('kode', 50)->unique();
-            $table->string('jenis', 50);
+            $table->string('name');
+            $table->string('guard_name');
             $table->timestamps();
-
-            $table->index('nama');
-            $table->index('jenis');
+            $table->unique(['name', 'guard_name']);
         });
     }
 
     public function down(): void
     {
-        Schema::dropIfExists('perangkat_daerah');
+        Schema::dropIfExists('roles');
     }
 };

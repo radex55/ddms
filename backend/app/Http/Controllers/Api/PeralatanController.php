@@ -40,14 +40,20 @@ class PeralatanController extends Controller
         );
     }
 
+    public function show(int $peralatan): JsonResponse
+    {
+        $item = Peralatan::query()
+            ->with('kategori:id,nama')
+            ->findOrFail($peralatan);
+
+        return ApiResponse::success(
+            'Detail peralatan berhasil diambil.',
+            $this->formatPeralatan($item)
+        );
+    }
+
     public function store(Request $request): JsonResponse
     {
-        abort_unless(
-            $request->user()->hasRole('admin')
-                || ($request->user()->hasRole('developer') && $request->user()->can('api.equipments.manage')),
-            403
-        );
-
         $validated = $request->validate($this->rules(true));
 
         try {
@@ -73,12 +79,6 @@ class PeralatanController extends Controller
 
     public function update(Request $request, int $peralatan): JsonResponse
     {
-        abort_unless(
-            $request->user()->hasRole('admin')
-                || ($request->user()->hasRole('developer') && $request->user()->can('api.equipments.manage')),
-            403
-        );
-
         $item = Peralatan::query()->findOrFail($peralatan);
         $validated = $request->validate($this->rules(false, $item));
 
@@ -105,14 +105,8 @@ class PeralatanController extends Controller
         );
     }
 
-    public function destroy(Request $request, int $peralatan): JsonResponse
+    public function destroy(int $peralatan): JsonResponse
     {
-        abort_unless(
-            $request->user()->hasRole('admin')
-                || ($request->user()->hasRole('developer') && $request->user()->can('api.equipments.manage')),
-            403
-        );
-
         $item = Peralatan::query()->findOrFail($peralatan);
         $item->delete();
 
@@ -141,7 +135,6 @@ class PeralatanController extends Controller
                 Rule::exists('kategori', 'id')->where('is_active', true),
             ],
             'is_active' => [$creating ? 'required' : 'sometimes', 'boolean'],
-            'perangkat_daerah_id' => ['prohibited'],
         ];
     }
 

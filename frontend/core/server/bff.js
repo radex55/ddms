@@ -35,10 +35,17 @@ const routeRules = [
   [/^\/api\/kategori$/, new Set(['GET'])],
   [/^\/api\/peralatan$/, new Set(['GET', 'POST'])],
   [/^\/api\/peralatan\/\d+$/, new Set(['PUT', 'PATCH', 'DELETE'])],
+  [/^\/api\/users$/, new Set(['GET', 'POST'])],
+  [/^\/api\/users\/\d+$/, new Set(['PUT', 'PATCH', 'DELETE'])],
 ]
 
 export function isAllowedApiRequest(method, pathname) {
   return routeRules.some(([pattern, methods]) => pattern.test(pathname) && methods.has(method))
+}
+
+function canAccessUserApi(user) {
+  const roles = Array.isArray(user?.roles) ? user.roles.map((role) => String(role).toLowerCase()) : []
+  return roles.length === 1 && roles[0] === 'admin'
 }
 
 function canAccessEquipmentApi(user, method, pathname) {
@@ -405,7 +412,12 @@ export function createBffHandler() {
       json(res, 401, safePublicError(401), { 'Set-Cookie': [cookie(SESSION_COOKIE, '', req), cookie(CSRF_COOKIE, '', req, { httpOnly: false })] })
       return true
     }
-    if (!canAccessEquipmentApi(current.session.user, method, path)) {
+    if (path.startsWith('/api/users')) {
+      if (!canAccessUserApi(current.session.user)) {
+        json(res, 403, { message: 'Hanya Admin yang dapat mengelola pengguna.', errors: {} })
+        return true
+      }
+    } else if (!canAccessEquipmentApi(current.session.user, method, path)) {
       json(res, 403, { message: 'Anda tidak memiliki izin untuk mengakses katalog peralatan.', errors: {} })
       return true
     }

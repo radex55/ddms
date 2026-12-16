@@ -1,0 +1,1514 @@
+{
+  "info": {
+    "name": "Katalog Peralatan Kantor — REST API + BFF",
+    "description": "Manual test collection mapped to `backend/routes/api.php` and `frontend/core/server/bff.js`. REST folders run against `base_url`; BFF folders run against `bff_base_url`. Development account credentials are defined by `DefaultUserSeeder`, but the current `DatabaseSeeder` does not provision API Client rows or tenant tokens: set a real `tenant_token` / `developer_tenant_token` from an existing API Client before REST requests. `api_client_id` values are informational only because Backend authenticates the client through `X-Tenant-Token`, not an ID header.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "REST API — Admin (CRUD katalog)",
+      "item": [
+        {
+          "name": "Login Admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Tenant-Token",
+                "value": "{{tenant_token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"admin\",\n  \"device_id\": \"{{device_id}}\",\n  \"device_name\": \"Postman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('run_id', String(Date.now()));",
+                  "pm.test('Login Admin → 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const payload = pm.response.json();",
+                  "pm.expect(payload.success).to.eql(true);",
+                  "pm.environment.set('token', payload.data.access_token);",
+                  "pm.environment.set('issued_role', payload.data.user.roles[0]);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Current user (admin)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Tenant-Token",
+                "value": "{{tenant_token}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Current user (admin) → 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Kategori — list",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Tenant-Token",
+                "value": "{{tenant_token}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/kategori"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Kategori — list → 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const payload = pm.response.json();",
+                  "pm.expect(payload.data.items).to.be.an('array');",
+                  "const seeded = payload.data.items.find((item) => item.slug === 'alat-tulis-kantor');",
+                  "if (seeded) pm.environment.set('kategori_id', String(seeded.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Kategori — detail seeded",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Tenant-Token",
+                "value": "{{tenant_token}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/kategori/{{kategori_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Kategori — detail seeded → 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Kategori — create",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Tenant-Token",
+                "value": "{{tenant_token}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/kategori",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"Kategori Postman\",\n  \"slug\": \"kategori-postman-{{run_id}}\",\n  \"is_active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Kategori — create → 201', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "const payload = pm.response.json();",
+                  "pm.environment.set('kategori_created_id', String(payload.data.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Kategori — update",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Tenant-Token",
+                "value": "{{tenant_token}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/kategori/{{kategori_created_id}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"Kategori Postman Diperbarui\",\n  \"slug\": \"kategori-postman-{{run_id}}\",\n  \"is_active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Kategori — update → 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Peralatan — list",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Tenant-Token",
+                "value": "{{tenant_token}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/peralatan?page=1&per_page=25"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Peralatan — list → 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Peralatan — create",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Tenant-Token",
+                "value": "{{tenant_token}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/peralatan",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kategori_id\": \"{{kategori_created_id}}\",\n  \"kode\": \"PM-{{run_id}}\",\n  \"nama\": \"Peralatan Postman\",\n  \"is_active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Peralatan — create → 201', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "const payload = pm.response.json();",
+                  "pm.environment.set('peralatan_id', String(payload.data.id));",
+                  "pm.environment.set('peralatan_kode', payload.data.kode);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Peralatan — detail",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Tenant-Token",
+                "value": "{{tenant_token}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/peralatan/{{peralatan_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Peralatan — detail → 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Peralatan — update",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Tenant-Token",
+                "value": "{{tenant_token}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/peralatan/{{peralatan_id}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"Peralatan Postman Diperbarui\",\n  \"is_active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Peralatan — update → 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Peralatan — duplicate kode rejected",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Tenant-Token",
+                "value": "{{tenant_token}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/peralatan",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kategori_id\": \"{{kategori_created_id}}\",\n  \"kode\": \"{{peralatan_kode}}\",\n  \"nama\": \"Kode Duplikat\",\n  \"is_active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Peralatan — duplicate kode rejected → 422', function () {",
+                  "  pm.response.to.have.status(422);",
+                  "});",
+                  "pm.expect(pm.response.json().errors).to.have.property('kode');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Peralatan — validation rejected",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Tenant-Token",
+                "value": "{{tenant_token}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/peralatan",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"Data tidak lengkap\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Peralatan — validation rejected → 422', function () {",
+                  "  pm.response.to.have.status(422);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Peralatan — delete",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Tenant-Token",
+                "value": "{{tenant_token}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/peralatan/{{peralatan_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Peralatan — delete → 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Kategori — delete",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Tenant-Token",
+                "value": "{{tenant_token}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/kategori/{{kategori_created_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Kategori — delete → 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logout Admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Tenant-Token",
+                "value": "{{tenant_token}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/logout"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Logout Admin → 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "REST API — Viewer (read-only dan penolakan akses)",
+      "item": [
+        {
+          "name": "Login Viewer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Tenant-Token",
+                "value": "{{tenant_token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"viewer\",\n  \"password\": \"viewer\",\n  \"device_id\": \"{{device_id}}\",\n  \"device_name\": \"Postman Viewer\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login Viewer → 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const payload = pm.response.json();",
+                  "pm.environment.set('viewer_token', payload.data.access_token);",
+                  "pm.expect(payload.data.user.roles).to.include('viewer');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Viewer may read equipment",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Tenant-Token",
+                "value": "{{tenant_token}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{viewer_token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/peralatan"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Viewer may read equipment → 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Viewer cannot create equipment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Tenant-Token",
+                "value": "{{tenant_token}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{viewer_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/peralatan",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kategori_id\": 1,\n  \"kode\": \"VIEWER-DENIED\",\n  \"nama\": \"Tidak boleh dibuat\",\n  \"is_active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Viewer cannot create equipment → 403', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Viewer cannot create category",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Tenant-Token",
+                "value": "{{tenant_token}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{viewer_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/kategori",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"Tidak boleh dibuat\",\n  \"slug\": \"viewer-denied\",\n  \"is_active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Viewer cannot create category → 403', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logout Viewer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Tenant-Token",
+                "value": "{{tenant_token}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{viewer_token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/logout"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Logout Viewer → 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "REST API — Developer API Client",
+      "item": [
+        {
+          "name": "Login Developer API",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Tenant-Token",
+                "value": "{{developer_tenant_token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"developer\",\n  \"password\": \"developer\",\n  \"device_id\": \"{{device_id}}\",\n  \"device_name\": \"Postman Developer\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login Developer API → 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const payload = pm.response.json();",
+                  "pm.environment.set('developer_token', payload.data.access_token);",
+                  "pm.expect(payload.data.user.roles).to.include('developer');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Developer API may list categories",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Tenant-Token",
+                "value": "{{developer_tenant_token}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{developer_token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/kategori"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Developer API may list categories → 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Developer API may create equipment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Tenant-Token",
+                "value": "{{developer_tenant_token}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{developer_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/peralatan",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kategori_id\": \"{{kategori_id}}\",\n  \"kode\": \"DEV-{{run_id}}\",\n  \"nama\": \"Peralatan Developer API\",\n  \"is_active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Developer API may create equipment → 201', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "pm.environment.set('developer_peralatan_id', String(pm.response.json().data.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Developer API cleanup",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Tenant-Token",
+                "value": "{{developer_tenant_token}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{developer_token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/peralatan/{{developer_peralatan_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Developer API cleanup → 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logout Developer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Tenant-Token",
+                "value": "{{developer_tenant_token}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{developer_token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/logout"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Logout Developer → 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "REST API — unauthenticated / client-purpose checks",
+      "item": [
+        {
+          "name": "No bearer token is rejected",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Tenant-Token",
+                "value": "{{tenant_token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/peralatan"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('No bearer token is rejected → 401', function () {",
+                  "  pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Invalid tenant token is rejected",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Tenant-Token",
+                "value": "{{bad_tenant_token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"admin\",\n  \"device_id\": \"{{device_id}}\",\n  \"device_name\": \"Invalid client\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Invalid tenant token is rejected → 401', function () {",
+                  "  pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin rejected for Developer API purpose",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Tenant-Token",
+                "value": "{{developer_tenant_token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"admin\",\n  \"device_id\": \"{{device_id}}\",\n  \"device_name\": \"Wrong client purpose\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Admin rejected for Developer API purpose → 403', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Frontend BFF — cookie session + CSRF",
+      "item": [
+        {
+          "name": "BFF session bootstrap + CSRF",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{bff_base_url}}/api/session"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('BFF session bootstrap + CSRF → 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const payload = pm.response.json();",
+                  "pm.environment.set('csrf_token', payload.csrf);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "BFF login admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{bff_base_url}}"
+              },
+              {
+                "key": "X-Device-Id",
+                "value": "{{device_id}}"
+              },
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrf_token}}"
+              }
+            ],
+            "url": "{{bff_base_url}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"admin\",\n  \"device_id\": \"{{device_id}}\",\n  \"device_name\": \"Postman BFF\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('BFF login admin → 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const payload = pm.response.json();",
+                  "pm.environment.set('csrf_token', payload.csrf);",
+                  "pm.expect(payload.user.roles).to.include('admin');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "BFF current user",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Device-Id",
+                "value": "{{device_id}}"
+              }
+            ],
+            "url": "{{bff_base_url}}/api/auth/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('BFF current user → 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "BFF proxy categories",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Device-Id",
+                "value": "{{device_id}}"
+              }
+            ],
+            "url": "{{bff_base_url}}/api/kategori"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('BFF proxy categories → 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "BFF logout admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{bff_base_url}}"
+              },
+              {
+                "key": "X-Device-Id",
+                "value": "{{device_id}}"
+              },
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrf_token}}"
+              }
+            ],
+            "url": "{{bff_base_url}}/api/auth/logout"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('BFF logout admin → 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const payload = pm.response.json();",
+                  "if (payload.csrf) pm.environment.set('csrf_token', payload.csrf);"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "BFF routes run on bff_base_url, not Laravel base_url. The Postman cookie jar must retain catalog.csrf and catalog.sid cookies for that host. Configure Origin/Public origins consistently with the frontend service."
+    },
+    {
+      "name": "Pengelolaan User — REST API + Frontend BFF",
+      "description": "Endpoints berasal dari `routes/api.php` dan BFF allowlist. REST memakai `base_url`, bearer, dan tenant token purpose `frontend_bff` untuk Admin/Viewer; Developer API memakai purpose `developer_api`. BFF memakai `bff_base_url`, cookie session, device ID, origin dan CSRF. Set tenant token valid sendiri: DatabaseSeeder saat ini tidak membuat API Client.",
+      "item": [
+        {
+          "name": "REST API — Admin CRUD pengguna",
+          "item": [
+            {
+              "name": "REST login Admin (users.manage)",
+              "request": {
+                "method": "POST",
+                "header": [{"key":"Accept","value":"application/json"},{"key":"Content-Type","value":"application/json"},{"key":"X-Tenant-Token","value":"{{tenant_token}}"}],
+                "url": "{{base_url}}/api/login",
+                "body": {"mode":"raw","raw":"{\n  \"username\": \"admin\",\n  \"password\": \"admin\",\n  \"device_id\": \"{{device_id}}\",\n  \"device_name\": \"Postman User Admin\"\n}","options":{"raw":{"language":"json"}}}
+              },
+              "event": [{"listen":"test","script":{"type":"text/javascript","exec":["pm.test('Admin login → 200', () => pm.response.to.have.status(200));","pm.environment.set('token', pm.response.json().data.access_token);","pm.environment.set('run_id', String(Date.now()));"]}}]
+            },
+            {
+              "name": "REST list pengguna — developer tidak tampil",
+              "request": {"method":"GET","header":[{"key":"Accept","value":"application/json"},{"key":"X-Tenant-Token","value":"{{tenant_token}}"},{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{base_url}}/api/users?page=1&per_page=15"},
+              "event": [{"listen":"test","script":{"type":"text/javascript","exec":["pm.test('List users → 200', () => pm.response.to.have.status(200));","const items = pm.response.json().data.items;","pm.expect(items).to.be.an('array');","pm.expect(items.every((item) => item.role !== 'developer')).to.eql(true);"]}}]
+            },
+            {
+              "name": "REST cari pengguna",
+              "request": {"method":"GET","header":[{"key":"Accept","value":"application/json"},{"key":"X-Tenant-Token","value":"{{tenant_token}}"},{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{base_url}}/api/users?page=1&per_page=15&q=admin"},
+              "event": [{"listen":"test","script":{"type":"text/javascript","exec":["pm.test('Search users → 200', () => pm.response.to.have.status(200));","pm.expect(pm.response.json().data.items).to.be.an('array');"]}}]
+            },
+            {
+              "name": "REST buat pengguna Viewer",
+              "request": {"method":"POST","header":[{"key":"Accept","value":"application/json"},{"key":"X-Tenant-Token","value":"{{tenant_token}}"},{"key":"Authorization","value":"Bearer {{token}}"},{"key":"Content-Type","value":"application/json"}],"url":"{{base_url}}/api/users","body":{"mode":"raw","raw":"{\n  \"nama\": \"Postman User {{run_id}}\",\n  \"username\": \"pm-user-{{run_id}}\",\n  \"email\": \"pm-user-{{run_id}}@example.test\",\n  \"password\": \"PostmanPass-{{run_id}}\",\n  \"role\": \"viewer\",\n  \"is_active\": true\n}","options":{"raw":{"language":"json"}}}},
+              "event": [{"listen":"test","script":{"type":"text/javascript","exec":["pm.test('Create user → 201', () => pm.response.to.have.status(201));","pm.environment.set('managed_user_id', String(pm.response.json().data.id));"]}}]
+            },
+            {
+              "name": "REST ubah pengguna",
+              "request": {"method":"PATCH","header":[{"key":"Accept","value":"application/json"},{"key":"X-Tenant-Token","value":"{{tenant_token}}"},{"key":"Authorization","value":"Bearer {{token}}"},{"key":"Content-Type","value":"application/json"}],"url":"{{base_url}}/api/users/{{managed_user_id}}","body":{"mode":"raw","raw":"{\n  \"nama\": \"Postman User Updated\",\n  \"role\": \"viewer\",\n  \"is_active\": false\n}","options":{"raw":{"language":"json"}}}},
+              "event": [{"listen":"test","script":{"type":"text/javascript","exec":["pm.test('Update user → 200', () => pm.response.to.have.status(200));"]}}]
+            },
+            {
+              "name": "REST hapus pengguna",
+              "request": {"method":"DELETE","header":[{"key":"Accept","value":"application/json"},{"key":"X-Tenant-Token","value":"{{tenant_token}}"},{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{base_url}}/api/users/{{managed_user_id}}"},
+              "event": [{"listen":"test","script":{"type":"text/javascript","exec":["pm.test('Delete user → 200', () => pm.response.to.have.status(200));"]}}]
+            },
+            {
+              "name": "REST login Viewer untuk pemeriksaan akses",
+              "request": {"method":"POST","header":[{"key":"Accept","value":"application/json"},{"key":"Content-Type","value":"application/json"},{"key":"X-Tenant-Token","value":"{{tenant_token}}"}],"url":"{{base_url}}/api/login","body":{"mode":"raw","raw":"{\n  \"username\": \"viewer\",\n  \"password\": \"viewer\",\n  \"device_id\": \"{{device_id}}\",\n  \"device_name\": \"Postman User Viewer\"\n}","options":{"raw":{"language":"json"}}}},
+              "event": [{"listen":"test","script":{"type":"text/javascript","exec":["pm.test('Viewer login → 200', () => pm.response.to.have.status(200));","pm.environment.set('viewer_token', pm.response.json().data.access_token);"]}}]
+            },
+            {
+              "name": "REST Viewer ditolak dari endpoint pengguna",
+              "request": {"method":"GET","header":[{"key":"Accept","value":"application/json"},{"key":"X-Tenant-Token","value":"{{tenant_token}}"},{"key":"Authorization","value":"Bearer {{viewer_token}}"}],"url":"{{base_url}}/api/users"},
+              "event": [{"listen":"test","script":{"type":"text/javascript","exec":["pm.test('Viewer users endpoint → 403', () => pm.response.to.have.status(403));"]}}]
+            }
+          ]
+        },
+        {
+          "name": "Frontend BFF — Admin kelola pengguna, Viewer ditolak",
+          "item": [
+            {"name":"BFF session bootstrap","request":{"method":"GET","header":[{"key":"Accept","value":"application/json"}],"url":"{{bff_base_url}}/api/session"},"event":[{"listen":"test","script":{"type":"text/javascript","exec":["pm.test('Session bootstrap → 200', () => pm.response.to.have.status(200));","pm.environment.set('csrf_token', pm.response.json().csrf);"]}}]},
+            {"name":"BFF login Admin","request":{"method":"POST","header":[{"key":"Accept","value":"application/json"},{"key":"Content-Type","value":"application/json"},{"key":"Origin","value":"{{bff_base_url}}"},{"key":"X-Device-Id","value":"{{device_id}}"},{"key":"X-CSRF-Token","value":"{{csrf_token}}"}],"url":"{{bff_base_url}}/api/auth/login","body":{"mode":"raw","raw":"{\n  \"username\": \"admin\",\n  \"password\": \"admin\",\n  \"device_id\": \"{{device_id}}\",\n  \"device_name\": \"Postman BFF Admin\"\n}","options":{"raw":{"language":"json"}}}},"event":[{"listen":"test","script":{"type":"text/javascript","exec":["pm.test('BFF Admin login → 200', () => pm.response.to.have.status(200));","pm.environment.set('csrf_token', pm.response.json().csrf);"]}}]},
+            {"name":"BFF list pengguna","request":{"method":"GET","header":[{"key":"Accept","value":"application/json"},{"key":"X-Device-Id","value":"{{device_id}}"}],"url":"{{bff_base_url}}/api/users?page=1&per_page=15"},"event":[{"listen":"test","script":{"type":"text/javascript","exec":["pm.test('BFF list users → 200', () => pm.response.to.have.status(200));","pm.expect(pm.response.json().data.items.every((item) => item.role !== 'developer')).to.eql(true);"]}}]},
+            {"name":"BFF cari pengguna","request":{"method":"GET","header":[{"key":"Accept","value":"application/json"},{"key":"X-Device-Id","value":"{{device_id}}"}],"url":"{{bff_base_url}}/api/users?page=1&per_page=15&q=admin"},"event":[{"listen":"test","script":{"type":"text/javascript","exec":["pm.test('BFF user search → 200', () => pm.response.to.have.status(200));"]}}]},
+            {"name":"BFF buat pengguna","request":{"method":"POST","header":[{"key":"Accept","value":"application/json"},{"key":"Content-Type","value":"application/json"},{"key":"Origin","value":"{{bff_base_url}}"},{"key":"X-Device-Id","value":"{{device_id}}"},{"key":"X-CSRF-Token","value":"{{csrf_token}}"}],"url":"{{bff_base_url}}/api/users","body":{"mode":"raw","raw":"{\n  \"nama\": \"BFF User {{$timestamp}}\",\n  \"username\": \"bff-user-{{$timestamp}}\",\n  \"email\": \"bff-user-{{$timestamp}}@example.test\",\n  \"password\": \"PostmanPass-123456\",\n  \"role\": \"viewer\",\n  \"is_active\": true\n}","options":{"raw":{"language":"json"}}}},"event":[{"listen":"test","script":{"type":"text/javascript","exec":["pm.test('BFF create user → 201', () => pm.response.to.have.status(201));","pm.environment.set('bff_user_id', String(pm.response.json().data.id));","pm.environment.set('csrf_token', pm.response.json().csrf || pm.environment.get('csrf_token'));"]}}]},
+            {"name":"BFF ubah pengguna","request":{"method":"PATCH","header":[{"key":"Accept","value":"application/json"},{"key":"Content-Type","value":"application/json"},{"key":"Origin","value":"{{bff_base_url}}"},{"key":"X-Device-Id","value":"{{device_id}}"},{"key":"X-CSRF-Token","value":"{{csrf_token}}"}],"url":"{{bff_base_url}}/api/users/{{bff_user_id}}","body":{"mode":"raw","raw":"{\n  \"nama\": \"BFF User Updated\",\n  \"role\": \"viewer\",\n  \"is_active\": false\n}","options":{"raw":{"language":"json"}}}},"event":[{"listen":"test","script":{"type":"text/javascript","exec":["pm.test('BFF update user → 200', () => pm.response.to.have.status(200));"]}}]},
+            {"name":"BFF hapus pengguna","request":{"method":"DELETE","header":[{"key":"Accept","value":"application/json"},{"key":"Origin","value":"{{bff_base_url}}"},{"key":"X-Device-Id","value":"{{device_id}}"},{"key":"X-CSRF-Token","value":"{{csrf_token}}"}],"url":"{{bff_base_url}}/api/users/{{bff_user_id}}"},"event":[{"listen":"test","script":{"type":"text/javascript","exec":["pm.test('BFF delete user → 200', () => pm.response.to.have.status(200));"]}}]},
+            {"name":"BFF logout Admin","request":{"method":"POST","header":[{"key":"Accept","value":"application/json"},{"key":"Origin","value":"{{bff_base_url}}"},{"key":"X-Device-Id","value":"{{device_id}}"},{"key":"X-CSRF-Token","value":"{{csrf_token}}"}],"url":"{{bff_base_url}}/api/auth/logout"},"event":[{"listen":"test","script":{"type":"text/javascript","exec":["pm.test('BFF logout Admin → 200', () => pm.response.to.have.status(200));","pm.environment.set('csrf_token', pm.response.json().csrf);"]}}]},
+            {"name":"BFF login Viewer","request":{"method":"POST","header":[{"key":"Accept","value":"application/json"},{"key":"Content-Type","value":"application/json"},{"key":"Origin","value":"{{bff_base_url}}"},{"key":"X-Device-Id","value":"{{device_id}}"},{"key":"X-CSRF-Token","value":"{{csrf_token}}"}],"url":"{{bff_base_url}}/api/auth/login","body":{"mode":"raw","raw":"{\n  \"username\": \"viewer\",\n  \"password\": \"viewer\",\n  \"device_id\": \"{{device_id}}\",\n  \"device_name\": \"Postman BFF Viewer\"\n}","options":{"raw":{"language":"json"}}}},"event":[{"listen":"test","script":{"type":"text/javascript","exec":["pm.test('BFF Viewer login → 200', () => pm.response.to.have.status(200));","pm.environment.set('csrf_token', pm.response.json().csrf);"]}}]},
+            {"name":"BFF Viewer ditolak dari endpoint pengguna","request":{"method":"GET","header":[{"key":"Accept","value":"application/json"},{"key":"X-Device-Id","value":"{{device_id}}"}],"url":"{{bff_base_url}}/api/users"},"event":[{"listen":"test","script":{"type":"text/javascript","exec":["pm.test('BFF Viewer users endpoint → 403', () => pm.response.to.have.status(403));"]}}]},
+            {"name":"BFF logout Viewer","request":{"method":"POST","header":[{"key":"Accept","value":"application/json"},{"key":"Origin","value":"{{bff_base_url}}"},{"key":"X-Device-Id","value":"{{device_id}}"},{"key":"X-CSRF-Token","value":"{{csrf_token}}"}],"url":"{{bff_base_url}}/api/auth/logout"},"event":[{"listen":"test","script":{"type":"text/javascript","exec":["pm.test('BFF logout Viewer → 200', () => pm.response.to.have.status(200));"]}}]}
+          ],
+          "description": "BFF writes require same-origin Origin, device ID, cookie session, and CSRF header. Postman cookie jar must preserve catalog.sid and catalog.csrf."
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8000",
+      "type": "string"
+    },
+    {
+      "key": "bff_base_url",
+      "value": "http://localhost:5173",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "viewer_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "developer_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "tenant_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "developer_tenant_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "bad_tenant_token",
+      "value": "invalid-tenant-token",
+      "type": "string"
+    },
+    {
+      "key": "api_client_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "developer_api_client_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "device_id",
+      "value": "11111111-1111-4111-8111-111111111111",
+      "type": "string"
+    },
+    {
+      "key": "csrf_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "run_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "kategori_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "kategori_created_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "peralatan_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "peralatan_kode",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "developer_peralatan_id",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}

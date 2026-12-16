@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
-import { MdClose, MdInventory2, MdLogout } from 'react-icons/md'
+import { MdClose, MdInventory2, MdLogout, MdPeople } from 'react-icons/md'
 import { api, setCsrfToken, setSessionExpiredHandler } from '@app/api/api.js'
 import { getDeviceName, getOrCreateDeviceId, isDeviceId } from '@app/helpers/device.js'
 import { roleLabel, roleOf } from '@app/helpers/ui.js'
@@ -14,6 +14,10 @@ const LoginPage = lazy(() => Promise.all([
 const PeralatanPage = lazy(() => Promise.all([
   import('@app/modules/peralatan/pages/default/style.css'),
   import('@app/modules/peralatan/pages/default/index.jsx'),
+]).then(([, page]) => page))
+const PenggunaPage = lazy(() => Promise.all([
+  import('@app/modules/pengguna/pages/default/style.css'),
+  import('@app/modules/pengguna/pages/default/index.jsx'),
 ]).then(([, page]) => page))
 
 function Toast({ toast, close }) {
@@ -30,7 +34,10 @@ function CatalogApp() {
   const [toast, setToast] = useState(null)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const role = roleOf(user)
-  const nav = [{ id: 'equipment', label: 'Katalog peralatan', icon: <MdInventory2 aria-hidden="true" /> }]
+  const nav = [
+    { id: 'equipment', label: 'Katalog peralatan', icon: <MdInventory2 aria-hidden="true" /> },
+    ...(role === 'admin' ? [{ id: 'users', label: 'Pengguna', icon: <MdPeople aria-hidden="true" /> }] : []),
+  ]
 
   const navigate = useCallback((target, replace = false) => {
     if (window.location.pathname !== target) {
@@ -79,9 +86,10 @@ function CatalogApp() {
   }, [])
 
   useEffect(() => {
-    if (!user || path === '/peralatan') return
-    navigate('/peralatan', true)
-  }, [user, path, navigate])
+    if (!user) return
+    const allowedPaths = role === 'admin' ? ['/peralatan', '/pengguna'] : ['/peralatan']
+    if (!allowedPaths.includes(path)) navigate('/peralatan', true)
+  }, [user, role, path, navigate])
 
   async function login(credentials) {
     const deviceId = getOrCreateDeviceId()
@@ -124,15 +132,15 @@ function CatalogApp() {
     <aside id="primary-sidebar" className={`sidebar ${mobileMenuOpen ? 'mobile-open' : ''}`}>
       <div className="brand"><div className="brand-mark">K</div><div><b>Katalog Peralatan</b><small>KANTOR</small></div></div>
       <div className="workspace-label">KATALOG</div>
-      <nav><button className="nav-link active" type="button"><span className="nav-icon"><MdInventory2 aria-hidden="true" /></span>Katalog peralatan</button></nav>
+      <nav>{nav.map((item) => <button key={item.id} className={`nav-link ${((item.id === 'users' && path === '/pengguna') || (item.id === 'equipment' && path !== '/pengguna')) ? 'active' : ''}`} type="button" onClick={() => navigate(item.id === 'users' ? '/pengguna' : '/peralatan')}><span className="nav-icon">{item.icon}</span>{item.label}</button>)}</nav>
       <div className="sidebar-bottom">
         <div className="help-card"><i /><div><b>Sistem aktif</b><small>API melalui server BFF</small></div></div>
         <div className="user-mini"><div className="avatar">{(user.nama || 'U')[0]}</div><div className="user-mini-name"><b>{user.nama || user.username}</b><small>{roleLabel[role] || role}</small></div><button title="Keluar" onClick={logout} className="icon-button logout-button"><MdLogout aria-hidden="true" /></button></div>
       </div>
     </aside>
     <main className="main-panel">
-      <AppHeader nav={nav} page="equipment" user={user} mobileMenuOpen={mobileMenuOpen} onMenuToggle={() => setMobileMenuOpen((open) => !open)} />
-      <div className="content"><Suspense fallback={<div className="empty-state"><div className="spinner" />Memuat katalog peralatan…</div>}><PeralatanPage user={user} /></Suspense></div>
+      <AppHeader nav={nav} page={path === '/pengguna' ? 'users' : 'equipment'} user={user} mobileMenuOpen={mobileMenuOpen} onMenuToggle={() => setMobileMenuOpen((open) => !open)} />
+      <div className="content"><Suspense fallback={<div className="empty-state"><div className="spinner" />Memuat halaman…</div>}>{path === '/pengguna' ? <PenggunaPage user={user} /> : <PeralatanPage user={user} />}</Suspense></div>
     </main>
     <Toast toast={toast} close={() => setToast(null)} />
   </div>
