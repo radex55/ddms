@@ -54,5 +54,5 @@ createServer(async (req, res) => {
   })
   createReadStream(file).pipe(res)
 }).listen(Number(process.env.PORT || 5173), process.env.HOST || '0.0.0.0', () => {
-  console.log(`SPPPAPD frontend ready at http://localhost:${process.env.PORT || 5173}`)
+  console.log(`Katalog Peralatan frontend ready at http://localhost:${process.env.PORT || 5173}`)
 })

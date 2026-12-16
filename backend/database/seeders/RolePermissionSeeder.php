@@ -22,44 +22,11 @@ class RolePermissionSeeder extends Seeder
         */
 
         $permissions = [
-            // Perangkat Daerah
-            'view perangkat daerah',
-            'create perangkat daerah',
-            'update perangkat daerah',
-            'delete perangkat daerah',
-
-            // Users
-            'view users',
-            'create users',
-            'update users',
-            'delete users',
-
-            // Permintaan
-            'view all permintaan',
-            'view own permintaan',
-            'view assigned permintaan',
-            'create permintaan',
-            'update own permintaan',
-            'delete own permintaan',
-
-            // Administrasi permintaan oleh Admin
-            'verify permintaan',
-            'reject permintaan',
-            'set priority',
-            'assign developer',
-
-            // Pekerjaan Developer
-            'update assigned status',
-            'add progress note',
-
-            // Katalog peralatan kantor
             'equipments.view',
             'equipments.create',
             'equipments.update',
             'equipments.delete',
-
-            // Riwayat
-            'view riwayat status',
+            'api.equipments.manage',
         ];
 
         foreach ($permissions as $permission) {
@@ -75,11 +42,6 @@ class RolePermissionSeeder extends Seeder
         |--------------------------------------------------------------------------
         */
 
-        $god = Role::firstOrCreate([
-            'name' => 'god',
-            'guard_name' => $guard,
-        ]);
-
         $admin = Role::firstOrCreate([
             'name' => 'admin',
             'guard_name' => $guard,
@@ -90,111 +52,46 @@ class RolePermissionSeeder extends Seeder
             'guard_name' => $guard,
         ]);
 
-        $operator = Role::firstOrCreate([
-            'name' => 'operator',
-            'guard_name' => $guard,
-        ]);
-
         $viewer = Role::firstOrCreate([
             'name' => 'viewer',
             'guard_name' => $guard,
         ]);
 
-        /*
-        |--------------------------------------------------------------------------
-        | GOD
-        |--------------------------------------------------------------------------
-        | Super administrator.
-        | Memiliki seluruh permission sistem.
-        */
+        // Remove only obsolete SPPPAPD role identities.
+        Role::query()
+            ->where('guard_name', $guard)
+            ->whereIn('name', ['god', 'operator'])
+            ->delete();
 
-        $god->givePermissionTo(
-            Permission::where('guard_name', $guard)->get()
-        );
-
-        /*
-        |--------------------------------------------------------------------------
-        | ADMIN
-        |--------------------------------------------------------------------------
-        | Mengelola pengguna dan perangkat daerah.
-        | Mengelola proses administrasi permintaan.
-        |
-        | Tidak mendapatkan permission Developer/Operator.
-        | Tidak memiliki permission menghapus riwayat.
-        */
-
-        $admin->givePermissionTo([
-            'view perangkat daerah',
-            'create perangkat daerah',
-            'update perangkat daerah',
-            'delete perangkat daerah',
-
-            'view users',
-            'create users',
-            'update users',
-            'delete users',
-
-            'view all permintaan',
+        $catalogPermissions = [
             'equipments.view',
             'equipments.create',
             'equipments.update',
             'equipments.delete',
-            'verify permintaan',
-            'reject permintaan',
-            'set priority',
-            'assign developer',
+        ];
 
-            'view riwayat status',
+        $admin->givePermissionTo($catalogPermissions);
+        $developer->givePermissionTo(['api.equipments.manage']);
+        $developer->revokePermissionTo($catalogPermissions);
+        $viewer->givePermissionTo(['equipments.view']);
+        $viewer->revokePermissionTo([
+            'equipments.create',
+            'equipments.update',
+            'equipments.delete',
         ]);
 
-        /*
-        |--------------------------------------------------------------------------
-        | DEVELOPER
-        |--------------------------------------------------------------------------
-        | Hanya mengerjakan permintaan yang ditugaskan kepadanya.
-        */
-
-        $developer->givePermissionTo([
-            'view assigned permintaan',
-            'update assigned status',
-            'add progress note',
-            'view riwayat status',
-        ]);
-
-        /*
-        |--------------------------------------------------------------------------
-        | OPERATOR
-        |--------------------------------------------------------------------------
-        | Mengelola permintaan miliknya selama status Diajukan.
-        | Melihat permintaan dan riwayat dalam perangkat daerahnya.
-        */
-
-        $operator->givePermissionTo([
-            'view own permintaan',
-            'create permintaan',
-            'update own permintaan',
-            'delete own permintaan',
-            'view riwayat status',
-        ]);
-
-        // Katalog hanya boleh dikelola oleh Admin; bersihkan grant katalog saja
-        // dari role lain tanpa menyentuh permission modul existing.
-        $catalogPermissions = Permission::query()
+        // Remove only permissions that belonged to retired SPPPAPD modules.
+        Permission::query()
             ->where('guard_name', $guard)
             ->whereIn('name', [
-                'equipments.view',
-                'equipments.create',
-                'equipments.update',
-                'equipments.delete',
+                'view perangkat daerah', 'create perangkat daerah', 'update perangkat daerah', 'delete perangkat daerah',
+                'view users', 'create users', 'update users', 'delete users',
+                'view all permintaan', 'view own permintaan', 'view assigned permintaan', 'create permintaan',
+                'update own permintaan', 'delete own permintaan', 'verify permintaan', 'reject permintaan',
+                'set priority', 'assign developer', 'update assigned status', 'add progress note',
+                'view riwayat status',
             ])
-            ->get();
-
-        $developer->revokePermissionTo($catalogPermissions);
-        $operator->revokePermissionTo($catalogPermissions);
-
-        $viewer->syncPermissions([
-            'equipments.view',
-        ]);
+            ->delete();
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
     }

@@ -16,6 +16,7 @@ Urutan baca:
 11. [Audit backend statis](11-backend-static-audit.md)
 12. [Audit full-stack statis](12-full-stack-static-audit.md)
 13. [Project handover](13-project-handover.md)
+14. [Legacy cleanup and migration plan](14-legacy-cleanup-and-migration-plan.md)
 
 README utama proyek berada di `../README.md`; panduan per layer ada pada `../backend/README.md` dan `../frontend/README.md`.
 

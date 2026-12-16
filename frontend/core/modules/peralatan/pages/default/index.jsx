@@ -15,10 +15,8 @@ const errorText = (error, field) => {
 
 export default function PeralatanPage({ user }) {
   const isAdmin = user?.roles?.includes('admin') === true
-  const isGlobalAdmin = isAdmin && user?.perangkat_daerah_id == null
   const [items, setItems] = useState([])
   const [categories, setCategories] = useState([])
-  const [departments, setDepartments] = useState([])
   const [supportLoading, setSupportLoading] = useState(true)
   const [supportError, setSupportError] = useState('')
   const [page, setPage] = useState(1)
@@ -37,14 +35,10 @@ export default function PeralatanPage({ user }) {
 
   const lastPage = useMemo(() => Math.max(1, Math.ceil(total / pageSize)), [total, pageSize])
   const categoryDataReady = !supportLoading && categories.length > 0
-  const supportingDataReady = categoryDataReady && !supportError && (!isGlobalAdmin || departments.length > 0)
-  const formOptionsReady = categoryDataReady && (!(form?.mode === 'create' && isGlobalAdmin) || departments.length > 0)
-  const supportingDataMessage = !supportLoading && !supportError
-    ? categories.length === 0
-      ? 'Kategori belum tersedia. Seed kategori di backend sebelum menambah peralatan.'
-      : isGlobalAdmin && departments.length === 0
-        ? 'Belum ada perangkat daerah untuk dipilih. Tambahkan data perangkat daerah terlebih dahulu.'
-        : ''
+  const supportingDataReady = categoryDataReady && !supportError
+  const formOptionsReady = categoryDataReady
+  const supportingDataMessage = !supportLoading && !supportError && categories.length === 0
+    ? 'Kategori belum tersedia. Seed kategori di backend sebelum menambah peralatan.'
     : ''
 
   const loadItems = useCallback(async () => {
@@ -68,36 +62,17 @@ export default function PeralatanPage({ user }) {
     setSupportLoading(true)
     setSupportError('')
     try {
-      const [categoryResult, departmentResult] = await Promise.allSettled([
-        api('/api/kategori', { signal }),
-        ...(isGlobalAdmin ? [api('/api/perangkat-daerah?per_page=100', { signal })] : []),
-      ])
+      const result = await api('/api/kategori', { signal })
       if (signal?.aborted) return
-
-      const failures = []
-      if (categoryResult.status === 'fulfilled') {
-        setCategories(responseItems(categoryResult.value))
-      } else {
-        setCategories([])
-        failures.push(categoryResult.reason?.message || 'Daftar kategori gagal dimuat.')
-      }
-
-      if (isGlobalAdmin) {
-        if (departmentResult.status === 'fulfilled') {
-          setDepartments(responseItems(departmentResult.value))
-        } else {
-          setDepartments([])
-          failures.push(departmentResult.reason?.message || 'Daftar perangkat daerah gagal dimuat.')
-        }
-      } else {
-        setDepartments([])
-      }
-
-      setSupportError(failures.join(' '))
+      setCategories(responseItems(result))
+    } catch (error) {
+      if (signal?.aborted) return
+      setCategories([])
+      setSupportError(error.message || 'Daftar kategori gagal dimuat.')
     } finally {
       if (!signal?.aborted) setSupportLoading(false)
     }
-  }, [isGlobalAdmin])
+  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -116,7 +91,7 @@ export default function PeralatanPage({ user }) {
 
   function openCreate() {
     setForm({ mode: 'create' })
-    setValues({ kode: '', nama: '', kategori_id: '', is_active: '1', perangkat_daerah_id: '' })
+    setValues({ kode: '', nama: '', kategori_id: '', is_active: '1' })
     setFormError(null)
     setNotice(null)
   }
@@ -145,7 +120,6 @@ export default function PeralatanPage({ user }) {
       kategori_id: values.kategori_id ? Number(values.kategori_id) : null,
       is_active: values.is_active === '1',
     }
-    if (form.mode === 'create' && isGlobalAdmin) body.perangkat_daerah_id = values.perangkat_daerah_id ? Number(values.perangkat_daerah_id) : null
 
     try {
       const editing = form.mode === 'edit'
@@ -185,9 +159,9 @@ export default function PeralatanPage({ user }) {
       <div>
         <p className="equipment-eyebrow">INVENTARIS</p>
         <h1>Katalog Peralatan</h1>
-        <p className="equipment-subtitle">{isGlobalAdmin ? 'Lihat dan kelola inventaris seluruh perangkat daerah.' : 'Daftar peralatan kantor pada perangkat daerah Anda.'}</p>
+        <p className="equipment-subtitle">Lihat dan kelola katalog peralatan kantor secara terpusat.</p>
       </div>
-      {isAdmin && <button type="button" className="equipment-primary" onClick={openCreate} disabled={!supportingDataReady} title={!supportingDataReady ? 'Data kategori/perangkat daerah belum siap.' : undefined}><MdAdd aria-hidden="true" /> Tambah peralatan</button>}
+      {isAdmin && <button type="button" className="equipment-primary" onClick={openCreate} disabled={!supportingDataReady} title={!supportingDataReady ? 'Kategori belum siap.' : undefined}><MdAdd aria-hidden="true" /> Tambah peralatan</button>}
     </header>
 
     {notice && <div className={`equipment-notice ${notice.type}`} role={notice.type === 'error' ? 'alert' : 'status'}>{notice.message}</div>}
@@ -207,8 +181,6 @@ export default function PeralatanPage({ user }) {
         {errorText(formError, 'nama') && <span className="equipment-field-error">{errorText(formError, 'nama')}</span>}
         <label>Kategori<select name="kategori_id" required value={values.kategori_id ?? ''} onChange={(event) => setValues((current) => ({ ...current, kategori_id: event.target.value }))} aria-invalid={Boolean(errorText(formError, 'kategori_id'))}><option value="">Pilih kategori</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.nama}</option>)}</select></label>
         {errorText(formError, 'kategori_id') && <span className="equipment-field-error">{errorText(formError, 'kategori_id')}</span>}
-        {form.mode === 'create' && isGlobalAdmin && <label>Perangkat daerah<select name="perangkat_daerah_id" required value={values.perangkat_daerah_id ?? ''} onChange={(event) => setValues((current) => ({ ...current, perangkat_daerah_id: event.target.value }))} aria-invalid={Boolean(errorText(formError, 'perangkat_daerah_id'))}><option value="">Pilih perangkat daerah</option>{departments.map((department) => <option key={department.id} value={department.id}>{department.nama}</option>)}</select></label>}
-        {errorText(formError, 'perangkat_daerah_id') && <span className="equipment-field-error">{errorText(formError, 'perangkat_daerah_id')}</span>}
         <label>Status<select name="is_active" value={values.is_active ?? '1'} onChange={(event) => setValues((current) => ({ ...current, is_active: event.target.value }))}><option value="1">Aktif</option><option value="0">Nonaktif</option></select></label>
         <div className="equipment-form-actions"><button type="button" className="equipment-secondary" onClick={() => setForm(null)} disabled={saving}>Batal</button><button type="submit" className="equipment-primary" disabled={saving || !formOptionsReady}>{saving ? 'Menyimpan…' : 'Simpan'}</button></div>
       </form>
@@ -219,7 +191,7 @@ export default function PeralatanPage({ user }) {
       {loading ? <div className="equipment-state"><span className="equipment-spinner" />Memuat peralatan…</div>
         : loadError ? <div className="equipment-state equipment-error-state"><p>{loadError}</p><button type="button" className="equipment-secondary" onClick={loadItems}>Coba lagi</button></div>
           : items.length === 0 ? <div className="equipment-state"><div className="equipment-empty-mark">□</div><b>Belum ada peralatan</b><p>Peralatan yang tersedia akan muncul di sini.</p></div>
-            : <div className="equipment-table-scroll"><table className="equipment-table"><thead><tr><th>Nomor</th><th>Kode</th><th>Nama peralatan</th><th>Kategori</th>{isGlobalAdmin && <th>Perangkat daerah</th>}<th>Status</th>{isAdmin && <th>Aksi</th>}</tr></thead><tbody>{items.map((item, index) => <tr key={item.id}><td data-label="Nomor">{(page - 1) * pageSize + index + 1}</td><td data-label="Kode"><strong>{item.kode}</strong></td><td data-label="Nama peralatan">{item.nama}</td><td data-label="Kategori">{item.kategori?.nama || '—'}</td>{isGlobalAdmin && <td data-label="Perangkat daerah">{item.perangkat_daerah?.nama || '—'}</td>}<td data-label="Status"><span className={`equipment-status ${item.is_active ? 'active' : 'inactive'}`}><i />{item.is_active ? 'Aktif' : 'Nonaktif'}</span></td>{isAdmin && <td data-label="Aksi"><div className="equipment-actions"><button type="button" className="equipment-icon-button" aria-label={`Ubah ${item.nama}`} onClick={() => openEdit(item)} disabled={!categoryDataReady}><MdEdit aria-hidden="true" /></button><button type="button" className="equipment-icon-button danger" aria-label={`Hapus ${item.nama}`} onClick={() => remove(item)} disabled={deletingId === item.id}>{deletingId === item.id ? '…' : <MdDelete aria-hidden="true" />}</button></div></td>}</tr>)}</tbody></table></div>}
+            : <div className="equipment-table-scroll"><table className="equipment-table"><thead><tr><th>Nomor</th><th>Kode</th><th>Nama peralatan</th><th>Kategori</th><th>Status</th>{isAdmin && <th>Aksi</th>}</tr></thead><tbody>{items.map((item, index) => <tr key={item.id}><td data-label="Nomor">{(page - 1) * pageSize + index + 1}</td><td data-label="Kode"><strong>{item.kode}</strong></td><td data-label="Nama peralatan">{item.nama}</td><td data-label="Kategori">{item.kategori?.nama || '—'}</td><td data-label="Status"><span className={`equipment-status ${item.is_active ? 'active' : 'inactive'}`}><i />{item.is_active ? 'Aktif' : 'Nonaktif'}</span></td>{isAdmin && <td data-label="Aksi"><div className="equipment-actions"><button type="button" className="equipment-icon-button" aria-label={`Ubah ${item.nama}`} onClick={() => openEdit(item)} disabled={!categoryDataReady}><MdEdit aria-hidden="true" /></button><button type="button" className="equipment-icon-button danger" aria-label={`Hapus ${item.nama}`} onClick={() => remove(item)} disabled={deletingId === item.id}>{deletingId === item.id ? '…' : <MdDelete aria-hidden="true" />}</button></div></td>}</tr>)}</tbody></table></div>}
       {!loading && !loadError && total > pageSize && <footer className="equipment-pagination"><span>Halaman {page} dari {lastPage}</span><div><button type="button" className="equipment-secondary" onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={page <= 1}>Sebelumnya</button><button type="button" className="equipment-secondary" onClick={() => setPage((current) => Math.min(lastPage, current + 1))} disabled={page >= lastPage}>Berikutnya</button></div></footer>}
     </section>
   </section>

@@ -6,8 +6,6 @@ use Filament\Models\Contracts\HasName;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
@@ -22,7 +20,6 @@ class User extends Authenticatable implements HasName, FilamentUser
         'username',
         'email',
         'password',
-        'perangkat_daerah_id',
     ];
 
     protected $hidden = [
@@ -41,31 +38,11 @@ class User extends Authenticatable implements HasName, FilamentUser
 
     public function canAccessPanel(Panel $panel): bool
     {
-        return $this->hasAnyRole(['god', 'admin']);
+        return $this->is_active && $this->hasRole('developer');
     }
-    
+
     public function getFilamentName(): string
     {
         return $this->nama ?? $this->username ?? $this->email;
-    }
-
-    public function perangkatDaerah(): BelongsTo
-    {
-        return $this->belongsTo(PerangkatDaerah::class);
-    }
-
-    public function permintaanDibuat(): HasMany
-    {
-        return $this->hasMany(Permintaan::class, 'pemohon_id');
-    }
-
-    public function permintaanDitangani(): HasMany
-    {
-        return $this->hasMany(Permintaan::class, 'developer_id');
-    }
-
-    public function riwayatStatus(): HasMany
-    {
-        return $this->hasMany(RiwayatStatus::class);
     }
 }

@@ -26,7 +26,7 @@ const forbiddenPage = `<!doctype html>
 </html>`
 
 const bffPlugin = {
-  name: 'spppapd-bff',
+  name: 'catalog-bff',
   configureServer(server) {
     server.middlewares.use((req, res, next) => {
       let pathname

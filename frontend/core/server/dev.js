@@ -15,7 +15,7 @@ const server = createHttpServer((req, res) => {
 const port = Number(process.env.PORT || 5173)
 const host = process.env.HOST || '0.0.0.0'
 vite = await createViteServer({ server: { middlewareMode: true, hmr: { server } }, appType: 'spa' })
-server.listen(port, host, () => console.log(`SPPPAPD frontend ready at http://localhost:${port}`))
+server.listen(port, host, () => console.log(`Katalog Peralatan frontend ready at http://localhost:${port}`))
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => server.close(async () => { await vite.close(); process.exit(0) }))

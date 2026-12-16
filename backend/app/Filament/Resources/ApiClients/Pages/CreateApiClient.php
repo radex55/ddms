@@ -19,6 +19,9 @@ class CreateApiClient extends CreateRecord
     {
         $this->plainToken = Str::random(64);
 
+        $data['purpose'] = in_array($data['purpose'] ?? null, ['frontend_bff', 'developer_api'], true)
+            ? $data['purpose']
+            : 'frontend_bff';
         $data['client_key'] = (string) Str::uuid();
         $data['token_hash'] = hash('sha256', $this->plainToken);
         $data['created_by'] = auth()->id();

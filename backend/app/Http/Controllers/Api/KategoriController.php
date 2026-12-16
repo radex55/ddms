@@ -13,7 +13,7 @@ class KategoriController extends Controller
     public function index(Request $request): JsonResponse
     {
         abort_unless(
-            $request->user()->hasAnyRole(['admin', 'viewer']),
+            $request->user()->hasAnyRole(['admin', 'viewer', 'developer']),
             403
         );
 

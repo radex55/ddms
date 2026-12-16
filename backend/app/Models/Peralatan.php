@@ -10,7 +10,6 @@ class Peralatan extends Model
     protected $table = 'peralatan';
 
     protected $fillable = [
-        'perangkat_daerah_id',
         'kategori_id',
         'kode',
         'nama',
@@ -29,8 +28,4 @@ class Peralatan extends Model
         return $this->belongsTo(Kategori::class, 'kategori_id');
     }
 
-    public function perangkatDaerah(): BelongsTo
-    {
-        return $this->belongsTo(PerangkatDaerah::class, 'perangkat_daerah_id');
-    }
 }

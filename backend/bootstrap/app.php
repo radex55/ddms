@@ -1,6 +1,7 @@
 <?php
 
-use App\Http\Middleware\RejectGodFromApi;
+use App\Http\Middleware\AuthorizeEquipmentAccess;
+use App\Http\Middleware\EnsureApiUserContext;
 use App\Http\Middleware\ValidateTenantToken;
 use App\Support\ApiResponse;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -11,7 +12,6 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
-use Spatie\Permission\Middleware\PermissionMiddleware;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -27,8 +27,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'tenant' => ValidateTenantToken::class,
-            'reject.god' => RejectGodFromApi::class,
-            'permission' => PermissionMiddleware::class,
+            'client.user' => EnsureApiUserContext::class,
+            'catalog.access' => AuthorizeEquipmentAccess::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

@@ -32,7 +32,7 @@ class ApiClientResource extends Resource
 
     public static function canAccess(): bool
     {
-        return auth()->user()?->hasRole('god') ?? false;
+        return auth()->user()?->hasRole('developer') ?? false;
     }
 
     public static function form(Schema $schema): Schema

@@ -18,6 +18,14 @@ class ApiClientsTable
                     ->searchable()
                     ->sortable(),
 
+                TextColumn::make('purpose')
+                    ->label('Jenis client')
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
+                        'frontend_bff' => 'Frontend BFF',
+                        'developer_api' => 'Developer API',
+                        default => 'Tidak dikenal',
+                    }),
+
                 TextColumn::make('client_key')
                     ->label('Client Key')
                     ->copyable()

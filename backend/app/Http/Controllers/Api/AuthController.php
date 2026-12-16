@@ -143,8 +143,15 @@ class AuthController extends Controller
                 ];
             }
 
-            // Akun GOD tidak diperbolehkan menggunakan REST API.
-            if ($user->hasRole('god')) {
+            $roles = $user->getRoleNames()->values()->all();
+            $role = count($roles) === 1 ? $roles[0] : null;
+            $purposeMatchesRole = match ($tenantClient->purpose) {
+                'frontend_bff' => in_array($role, ['admin', 'viewer'], true),
+                'developer_api' => $role === 'developer',
+                default => false,
+            };
+
+            if (! $purposeMatchesRole) {
                 return [
                     'status' => 'forbidden',
                 ];
@@ -168,9 +175,9 @@ class AuthController extends Controller
             $throttle->last_attempt_at = $now;
             $throttle->save();
 
-            // Satu identitas token untuk satu tenant dan satu perangkat.
+            // One API client and device identity per Sanctum token.
             $tokenName = sprintf(
-                'tenant:%s:device:%s',
+                'client:%s:device:%s',
                 $tenantClient->getKey(),
                 $credentials['device_id']
             );
@@ -180,10 +187,11 @@ class AuthController extends Controller
                 ->where('name', $tokenName)
                 ->delete();
 
-            // Buat token baru dengan masa berlaku 30 hari.
+            // Scope the Sanctum token to its API-client purpose.
+            $tokenAbility = $role === 'developer' ? 'developer-api' : 'frontend-bff';
             $token = $user->createToken(
                 $tokenName,
-                ['*'],
+                [$tokenAbility],
                 $now->copy()->addDays(self::TOKEN_VALID_DAYS)
             );
 
@@ -273,7 +281,6 @@ class AuthController extends Controller
             'nama' => $user->nama,
             'username' => $user->username,
             'email' => $user->email,
-            'perangkat_daerah_id' => $user->perangkat_daerah_id,
             'roles' => $user->getRoleNames()->values()->all(),
         ];
     }

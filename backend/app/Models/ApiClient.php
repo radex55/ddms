@@ -13,6 +13,7 @@ class ApiClient extends Model
         'name',
         'client_key',
         'token_hash',
+        'purpose',
         'is_active',
         'expires_at',
         'last_used_at',
@@ -40,6 +41,7 @@ class ApiClient extends Model
     public function isValid(): bool
     {
         return $this->is_active
+            && in_array($this->purpose, ['frontend_bff', 'developer_api'], true)
             && (
                 $this->expires_at === null
                 || $this->expires_at->isFuture()

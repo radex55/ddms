@@ -24,10 +24,10 @@ export default function LoginPage({ onLogin, notice, ErrorSummary }) {
 
   return <main className="login-shell">
     <section className="login-card">
-      <div className="brand-mark large">S</div>
-      <p className="eyebrow">DISKOMINFO · ADMIN PANEL</p>
-      <h1>Masuk ke SPPPAPD</h1>
-      <p className="muted-text">Kelola permintaan pengembangan aplikasi perangkat daerah.</p>
+      <div className="brand-mark large">K</div>
+      <p className="eyebrow">KATALOG PERALATAN KANTOR</p>
+      <h1>Masuk ke Katalog Peralatan Kantor</h1>
+      <p className="muted-text">Masuk untuk melihat dan mengelola katalog peralatan kantor.</p>
       {notice && <div className="alert alert-info">{notice}</div>}
       <form className="stack-form" onSubmit={submit}>
         <label className="form-field">Username

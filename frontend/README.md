@@ -58,8 +58,8 @@ Compose menjalankan frontend Node, memasang dependency sesuai command service, d
 
 ## API katalog yang dikonsumsi
 
-| Method | Endpoint | Pemakaian |
-|---|---|---|
+|| Method | Endpoint | Pemakaian |
+|---|---|---|---|
 | GET | `/api/kategori` | Memuat kategori aktif untuk dropdown |
 | GET | `/api/peralatan?page=1&per_page=25` | Memuat list dan metadata pagination |
 | POST | `/api/peralatan` | Tambah item |
