@@ -51,9 +51,9 @@ Role aplikasi: `developer`, `admin`, `viewer`. Permission katalog: `equipments.v
 
 ### Akun development dari `DefaultUserSeeder`
 
-| Role | Username | Password |
+| Role | Username/Email | Password |
 |---|---|---|
-| Developer | `developer` | `developer` |
+| Developer | `developer@katalog.test` | `developer` |
 | Admin | `admin` | `admin` |
 | Viewer | `viewer` | `viewer` |
 
@@ -227,10 +227,11 @@ Install dependency:
 docker compose exec frontend npm install
 ```
 
-Jalankan frontend:
+Restart docker setelah ubah .env:
 
 ```cmd
-docker compose exec frontend npm run dev -- --host
+docker compose down
+docker compose up -d
 ```
 
 Frontend dapat diakses melalui:
