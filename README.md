@@ -99,24 +99,147 @@ URL panel adalah `/backoffice`. Hanya user aktif dengan tepat satu role `develop
 - `docker-compose.yml`: service Nginx, PHP-FPM, MariaDB, dan Frontend.
 - `docs/`: dokumentasi aplikasi, desain, kontrak API, audit statis, dan handover.
 
-## Environment dan cara menjalankan
+## Instalasi dan Menjalankan Aplikasi
 
-Jangan commit `.env`, application key, password, atau token. Backend `.env.example` memakai SQLite; konfigurasi Backend untuk Docker harus diarahkan ke service MariaDB sesuai `docker-compose.yml`. BFF memerlukan konfigurasi server-only:
+Seluruh perintah Docker Compose dijalankan dari direktori root repository.
 
-- `REST_API`: URL Laravel, `http://nginx` dalam Compose.
-- `TOKEN_TENANT` (kode juga menerima fallback `TENANT_TOKEN`): token API Client ber-purpose `frontend_bff`.
-- `PUBLIC_ORIGIN`/`PUBLIC_ORIGINS`, `TRUST_PROXY`, `PORT`, dan `HOST` sesuai topologi.
+### 1. Clone Repository
 
-Contoh alur development dari root, setelah konfigurasi environment ditinjau:
+```cmd
+git clone https://github.com/radex55/ddms.git
+cd ddms
+```
 
-```sh
-docker compose up -d --build
+### 2. Menjalankan Docker
+
+```cmd
+docker compose down
+docker compose build --no-cache --progress=plain php
+docker compose up -d
+```
+
+Periksa container:
+
+```cmd
+docker compose ps
+```
+
+### 3. Menyiapkan Backend Laravel
+
+Salin file environment:
+
+```cmd
+copy backend\.env.example backend\.env
+```
+
+Sesuaikan konfigurasi database pada `backend/.env`:
+
+```env
+BASE_URL=http://localhost:8000
+
+DB_CONNECTION=mysql
+DB_HOST=mariadb
+DB_PORT=3306
+DB_DATABASE=db_ddms
+DB_USERNAME=user_ddms
+DB_PASSWORD=password_ddms
+```
+
+Install dependency:
+
+```cmd
 docker compose exec php composer install
 ```
 
-Compose menjalankan Frontend pada port 5173 dan Nginx pada port 8000; MariaDB diekspos di port 3307. Service PHP tidak menjalankan migration atau seeder secara otomatis. Tinjau `docs/14-legacy-cleanup-and-migration-plan.md`, buat backup, dan periksa risiko unique kode sebelum menjalankan migration/seeder di database existing.
+Generate application key:
 
-Untuk mode host, Frontend memakai `npm run dev` dari folder `frontend/`. Mode produksi memerlukan bundle Vite di `frontend/public`; `prod.js` berhenti jika `public/index.html` belum tersedia. Tidak ada build yang dijalankan saat dokumentasi ini ditulis.
+```cmd
+docker compose exec php php artisan key:generate
+```
+
+Jalankan migrasi:
+
+```cmd
+docker compose exec php php artisan migrate
+```
+
+Jalankan seeder:
+
+```cmd
+docker compose exec php php artisan db:seed
+```
+
+Atau jika ingin menjalankan migrasi dan seeder sekaligus:
+
+```cmd
+docker compose exec php php artisan migrate --seed
+```
+
+Seeder harus menyediakan akun uji, perangkat daerah fiktif, permintaan contoh, dan riwayat status sesuai ketentuan tugas.
+
+Backend dan REST API:
+
+```text
+http://localhost:8000
+```
+
+Backoffice Filament:
+
+```text
+http://localhost:8000/backoffice
+```
+
+### 4. Menyiapkan Frontend Web
+
+Salin file environment:
+
+```cmd
+copy frontend\.env.example frontend\.env
+```
+
+Konfigurasi frontend:
+
+```env
+BASE_URL=http://localhost:5173
+REST_API=http://localhost:8000
+TOKEN_TENANT=
+# PUBLIC_ORIGINS=http://localhost:5173  # opsional; Compose sudah mengaturnya
+
+```
+
+Keterangan:
+
+- `BASE_URL`: alamat frontend web.
+- `REST_API`: alamat REST API Laravel.
+- `PUBLIC_ORIGINS`: daftar origin yang diizinkan, dipisahkan koma. Docker Compose memasukkan domain publik serta `localhost` dan `127.0.0.1`; sesuaikan domain publik jika berbeda. BFF membandingkan Origin request dengan daftar tetap ini. `PUBLIC_ORIGIN` tetap didukung untuk satu origin.
+- `TOKEN_TENANT`: token tenant yang diperoleh melalui pengelolaan API Client di backend. BFF memerlukannya sebagai konfigurasi server; variabel dari `backend/.env` tidak otomatis tersedia di container frontend.
+- Di Docker Compose, frontend mengakses Laravel melalui `REST_API=http://nginx` (network service Docker), bukan `localhost:8000` yang menunjuk ke container frontend sendiri. `TRUST_PROXY=1` diaktifkan untuk menerima host/protokol HTTPS dari Cloudflare Tunnel/reverse proxy.
+- Saat menjalankan frontend langsung dari host, atur `REST_API=http://localhost:8000`; set `TRUST_PROXY=1` hanya jika host berada di belakang trusted HTTPS proxy.
+- Letakkan token tenant aktif di `frontend/.env` sebagai `TOKEN_TENANT=...` atau environment service frontend. Jangan gunakan prefix `VITE_`, jangan commit atau bagikan nilai token. Setelah mengubah `.env`, restart service frontend.
+
+Alur request: browser memanggil endpoint same-origin `/api/*` pada BFF (`server/dev.js`/`server/prod.js`). Login browser tetap memakai `/api/auth/login`; BFF memetakannya ke endpoint Laravel `/api/login`. BFF meneruskan request yang diizinkan berdasarkan `REST_API` serta menambahkan tenant token dan user bearer token di server.
+
+Debug BFF: jalankan `npm run dev` di terminal dan lihat baris `[BFF]`. Untuk Docker gunakan `docker compose logs -f frontend`. Pada `origin_rejected`, log memuat Origin yang diterima, origin yang diharapkan, serta header host/protokol proxy untuk membandingkan konfigurasi; log tidak mencatat password atau token.
+
+Install dependency:
+
+```cmd
+docker compose exec frontend npm install
+```
+
+Jalankan frontend:
+
+```cmd
+docker compose exec frontend npm run dev -- --host
+```
+
+Frontend dapat diakses melalui:
+
+```text
+http://localhost:5173
+```
+
+Catatan: nama variabel environment harus sesuai dengan mekanisme pembacaan konfigurasi pada source code frontend. Jika menggunakan Vite secara langsung dari browser, perhatikan ketentuan prefix `VITE_`.
 
 ## Dokumentasi
 
