@@ -240,7 +240,7 @@ Frontend dapat diakses melalui:
 http://localhost:5173
 ```
 
-Catatan: nama variabel environment harus sesuai dengan mekanisme pembacaan konfigurasi pada source code frontend. Jika menggunakan Vite secara langsung dari browser, perhatikan ketentuan prefix `VITE_`.
+Catatan: nama variabel environment harus sesuai dengan mekanisme pembacaan konfigurasi pada source code frontend. Jika menggunakan Vite secara langsung dari browser, perhatikan ketentuan prefix `VITE_`. Jika setelah login muncul blank putih, hard refresh (ctrl + F5)
 
 ## Dokumentasi
 
