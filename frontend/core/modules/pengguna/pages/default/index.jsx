@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MdAdd, MdDelete, MdEdit, MdRefresh, MdSearch } from 'react-icons/md'
 import { api } from '@app/api/api.js'
+import DeleteConfirmationDialog from '@app/modules/commons/delete-confirmation/DeleteConfirmationDialog.jsx'
 import './style.css'
 
 const fieldError = (error, field) => {
@@ -23,6 +24,9 @@ export default function PenggunaPage({ user }) {
   const [formError, setFormError] = useState(null)
   const [saving, setSaving] = useState(false)
   const [deletingId, setDeletingId] = useState(null)
+  const [deleteTarget, setDeleteTarget] = useState(null)
+  const [deleteError, setDeleteError] = useState('')
+  const deletingRef = useRef(false)
   const requestId = useRef(0)
   const lastPage = useMemo(() => Math.max(1, Number(meta.last_page) || 1), [meta.last_page])
 
@@ -90,20 +94,32 @@ export default function PenggunaPage({ user }) {
     }
   }
 
-  async function remove(item) {
-    if (!window.confirm(`Hapus akun ${item.nama} (${item.username})?`)) return
-    setDeletingId(item.id)
+  async function remove() {
+    if (!deleteTarget || deletingRef.current) return
+    deletingRef.current = true
+    setDeletingId(deleteTarget.id)
+    setDeleteError('')
     setNotice(null)
     try {
-      const response = await api(`/api/users/${item.id}`, { method: 'DELETE' })
+      const response = await api(`/api/users/${deleteTarget.id}`, { method: 'DELETE' })
+      setDeleteTarget(null)
       setNotice({ type: 'success', message: response.message || 'Pengguna berhasil dihapus.' })
       if (items.length === 1 && page > 1) setPage((current) => current - 1)
       else await loadUsers()
     } catch (error) {
-      setNotice({ type: 'error', message: error.message || 'Pengguna gagal dihapus.' })
+      const message = error.message || 'Pengguna gagal dihapus.'
+      setDeleteError(message)
+      setNotice({ type: 'error', message })
     } finally {
+      deletingRef.current = false
       setDeletingId(null)
     }
+  }
+
+  function cancelDelete() {
+    if (deletingRef.current) return
+    setDeleteTarget(null)
+    setDeleteError('')
   }
 
   if (!isAdmin) return <section className="user-page"><div className="user-notice error" role="alert">Anda tidak memiliki izin untuk mengelola pengguna.</div></section>
@@ -135,8 +151,17 @@ export default function PenggunaPage({ user }) {
       {loading ? <div className="user-state"><span className="user-spinner" />Memuat pengguna…</div>
         : loadError ? <div className="user-state user-error-state"><p>{loadError}</p><button type="button" className="user-secondary" onClick={loadUsers}>Coba lagi</button></div>
           : items.length === 0 ? <div className="user-state"><b>Pengguna tidak ditemukan</b><p>Ubah kata pencarian atau tambahkan pengguna baru.</p></div>
-            : <div className="user-table-scroll"><table className="user-table"><thead><tr><th>Nama</th><th>Username</th><th>Email</th><th>Role</th><th>Status</th><th>Aksi</th></tr></thead><tbody>{items.map((item) => <tr key={item.id}><td data-label="Nama"><strong>{item.nama}</strong></td><td data-label="Username">{item.username}</td><td data-label="Email">{item.email}</td><td data-label="Role"><span className={`user-role ${item.role}`}>{item.role === 'admin' ? 'Admin' : 'Viewer'}</span></td><td data-label="Status"><span className={`user-status ${item.is_active ? 'active' : 'inactive'}`}>{item.is_active ? 'Aktif' : 'Nonaktif'}</span></td><td data-label="Aksi"><div className="user-actions"><button type="button" className="user-icon-button" aria-label={`Ubah ${item.nama}`} onClick={() => openEdit(item)}><MdEdit aria-hidden="true" /></button>{Number(item.id) !== Number(user.id) && <button type="button" className="user-icon-button danger" aria-label={`Hapus ${item.nama}`} onClick={() => remove(item)} disabled={deletingId === item.id}>{deletingId === item.id ? '…' : <MdDelete aria-hidden="true" />}</button>}</div></td></tr>)}</tbody></table></div>}
+            : <div className="user-table-scroll"><table className="user-table"><thead><tr><th>Nama</th><th>Username</th><th>Email</th><th>Role</th><th>Status</th><th>Aksi</th></tr></thead><tbody>{items.map((item) => <tr key={item.id}><td data-label="Nama"><strong>{item.nama}</strong></td><td data-label="Username">{item.username}</td><td data-label="Email">{item.email}</td><td data-label="Role"><span className={`user-role ${item.role}`}>{item.role === 'admin' ? 'Admin' : 'Viewer'}</span></td><td data-label="Status"><span className={`user-status ${item.is_active ? 'active' : 'inactive'}`}>{item.is_active ? 'Aktif' : 'Nonaktif'}</span></td><td data-label="Aksi"><div className="user-actions"><button type="button" className="user-icon-button" aria-label={`Ubah ${item.nama}`} onClick={() => openEdit(item)}><MdEdit aria-hidden="true" /></button>{Number(item.id) !== Number(user.id) && <button type="button" className="user-icon-button danger" aria-label={`Hapus ${item.nama}`} onClick={() => { setDeleteTarget(item); setDeleteError(''); setNotice(null) }} disabled={Boolean(deletingId)}>{deletingId === item.id ? '…' : <MdDelete aria-hidden="true" />}</button>}</div></td></tr>)}</tbody></table></div>}
       {!loading && !loadError && meta.total > 15 && <footer className="user-pagination"><span>Halaman {page} dari {lastPage}</span><div><button type="button" className="user-secondary" onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={page <= 1}>Sebelumnya</button><button type="button" className="user-secondary" onClick={() => setPage((current) => Math.min(lastPage, current + 1))} disabled={page >= lastPage}>Berikutnya</button></div></footer>}
     </section>
+    <DeleteConfirmationDialog
+      open={Boolean(deleteTarget)}
+      name={deleteTarget ? `pengguna “${deleteTarget.nama}”` : ''}
+      description={deleteTarget ? `Username: ${deleteTarget.username}` : ''}
+      pending={Boolean(deletingId)}
+      error={deleteError}
+      onCancel={cancelDelete}
+      onConfirm={remove}
+    />
   </section>
 }

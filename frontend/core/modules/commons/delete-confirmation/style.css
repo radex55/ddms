@@ -1,0 +1,21 @@
+.delete-confirmation-backdrop{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:20px;background:rgba(17,29,39,.48);opacity:0;transition:opacity .18s ease;backdrop-filter:blur(2px)}
+.delete-confirmation-backdrop.is-visible{opacity:1}
+.delete-confirmation-dialog{width:min(100%,440px);padding:28px;border:1px solid #e5eaf0;border-radius:18px;background:#fff;box-shadow:0 24px 70px rgba(24,34,48,.22);text-align:center;outline:none;transform:translateY(10px) scale(.98);transition:transform .18s ease}
+.delete-confirmation-backdrop.is-visible .delete-confirmation-dialog{transform:translateY(0) scale(1)}
+.delete-confirmation-icon{display:grid;width:54px;height:54px;margin:0 auto 15px;place-items:center;border-radius:16px;background:#fff0f0;color:#b4232e;font-size:1.8rem}
+.delete-confirmation-dialog h2{margin:0;color:#182230;font-size:1.25rem;letter-spacing:-.02em}
+.delete-confirmation-dialog>p{margin:10px 0 0;color:#5f6d7d;font-size:.94rem;line-height:1.55;overflow-wrap:anywhere}
+.delete-confirmation-dialog>p strong{color:#293747}
+.delete-confirmation-dialog .delete-confirmation-description{margin-top:5px;color:#8290a0;font-size:.84rem}
+.delete-confirmation-error{margin-top:14px;padding:10px 12px;border:1px solid #f0c8cb;border-radius:10px;background:#fff5f5;color:#922c35;font-size:.86rem;text-align:left}
+.delete-confirmation-actions{display:flex;justify-content:center;gap:10px;margin-top:24px}
+.delete-confirmation-actions button{display:inline-flex;min-height:42px;align-items:center;justify-content:center;gap:8px;padding:0 17px;border:1px solid transparent;border-radius:10px;font:inherit;font-weight:750;cursor:pointer;transition:background .15s ease,transform .15s ease,opacity .15s ease}
+.delete-confirmation-cancel{border-color:#dce3e9!important;background:#fff;color:#344253}
+.delete-confirmation-cancel:hover:not(:disabled){background:#f4f6f8}
+.delete-confirmation-submit{background:#b4232e;color:#fff;box-shadow:0 5px 14px rgba(180,35,46,.18)}
+.delete-confirmation-submit:hover:not(:disabled){background:#981b25;transform:translateY(-1px)}
+.delete-confirmation-actions button:disabled{cursor:not-allowed;opacity:.62}
+.delete-confirmation-spinner{width:16px;height:16px;border:2px solid #ffffff70;border-top-color:#fff;border-radius:50%;animation:delete-confirmation-spin .7s linear infinite}
+@keyframes delete-confirmation-spin{to{transform:rotate(360deg)}}
+@media(max-width:480px){.delete-confirmation-backdrop{padding:16px}.delete-confirmation-dialog{padding:23px 19px;border-radius:16px}.delete-confirmation-actions{flex-direction:column-reverse}.delete-confirmation-actions button{width:100%}}
+@media(prefers-reduced-motion:reduce){.delete-confirmation-backdrop,.delete-confirmation-dialog,.delete-confirmation-actions button{transition:none}.delete-confirmation-spinner{animation-duration:1.4s}}

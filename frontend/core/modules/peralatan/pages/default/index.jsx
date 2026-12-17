@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MdAdd, MdDelete, MdEdit, MdRefresh } from 'react-icons/md'
 import { api } from '@app/api/api.js'
+import DeleteConfirmationDialog from '@app/modules/commons/delete-confirmation/DeleteConfirmationDialog.jsx'
 import './style.css'
 
 const responseData = (response) => response?.data ?? response ?? {}
@@ -30,7 +31,10 @@ export default function PeralatanPage({ user }) {
   const [formError, setFormError] = useState(null)
   const [saving, setSaving] = useState(false)
   const [deletingId, setDeletingId] = useState(null)
+  const [deleteTarget, setDeleteTarget] = useState(null)
+  const [deleteError, setDeleteError] = useState('')
   const savingRef = useRef(false)
+  const deletingRef = useRef(false)
   const listRequestRef = useRef(0)
 
   const lastPage = useMemo(() => Math.max(1, Math.ceil(total / pageSize)), [total, pageSize])
@@ -138,20 +142,32 @@ export default function PeralatanPage({ user }) {
     }
   }
 
-  async function remove(item) {
-    if (!window.confirm(`Hapus peralatan “${item.nama}” (${item.kode})?`)) return
-    setDeletingId(item.id)
+  async function remove() {
+    if (!deleteTarget || deletingRef.current) return
+    deletingRef.current = true
+    setDeletingId(deleteTarget.id)
+    setDeleteError('')
     setNotice(null)
     try {
-      const response = await api(`/api/peralatan/${item.id}`, { method: 'DELETE' })
+      const response = await api(`/api/peralatan/${deleteTarget.id}`, { method: 'DELETE' })
+      setDeleteTarget(null)
       setNotice({ type: 'success', message: response.message || 'Peralatan berhasil dihapus.' })
       if (items.length === 1 && page > 1) setPage((current) => current - 1)
       else await loadItems()
     } catch (error) {
-      setNotice({ type: 'error', message: error.message || 'Peralatan gagal dihapus.' })
+      const message = error.message || 'Peralatan gagal dihapus.'
+      setDeleteError(message)
+      setNotice({ type: 'error', message })
     } finally {
+      deletingRef.current = false
       setDeletingId(null)
     }
+  }
+
+  function cancelDelete() {
+    if (deletingRef.current) return
+    setDeleteTarget(null)
+    setDeleteError('')
   }
 
   return <section className="equipment-page">
@@ -191,8 +207,17 @@ export default function PeralatanPage({ user }) {
       {loading ? <div className="equipment-state"><span className="equipment-spinner" />Memuat peralatan…</div>
         : loadError ? <div className="equipment-state equipment-error-state"><p>{loadError}</p><button type="button" className="equipment-secondary" onClick={loadItems}>Coba lagi</button></div>
           : items.length === 0 ? <div className="equipment-state"><div className="equipment-empty-mark">□</div><b>Belum ada peralatan</b><p>Peralatan yang tersedia akan muncul di sini.</p></div>
-            : <div className="equipment-table-scroll"><table className="equipment-table"><thead><tr><th>Nomor</th><th>Kode</th><th>Nama peralatan</th><th>Kategori</th><th>Status</th>{isAdmin && <th>Aksi</th>}</tr></thead><tbody>{items.map((item, index) => <tr key={item.id}><td data-label="Nomor">{(page - 1) * pageSize + index + 1}</td><td data-label="Kode"><strong>{item.kode}</strong></td><td data-label="Nama peralatan">{item.nama}</td><td data-label="Kategori">{item.kategori?.nama || '—'}</td><td data-label="Status"><span className={`equipment-status ${item.is_active ? 'active' : 'inactive'}`}><i />{item.is_active ? 'Aktif' : 'Nonaktif'}</span></td>{isAdmin && <td data-label="Aksi"><div className="equipment-actions"><button type="button" className="equipment-icon-button" aria-label={`Ubah ${item.nama}`} onClick={() => openEdit(item)} disabled={!categoryDataReady}><MdEdit aria-hidden="true" /></button><button type="button" className="equipment-icon-button danger" aria-label={`Hapus ${item.nama}`} onClick={() => remove(item)} disabled={deletingId === item.id}>{deletingId === item.id ? '…' : <MdDelete aria-hidden="true" />}</button></div></td>}</tr>)}</tbody></table></div>}
+            : <div className="equipment-table-scroll"><table className="equipment-table"><thead><tr><th>Nomor</th><th>Kode</th><th>Nama peralatan</th><th>Kategori</th><th>Status</th>{isAdmin && <th>Aksi</th>}</tr></thead><tbody>{items.map((item, index) => <tr key={item.id}><td data-label="Nomor">{(page - 1) * pageSize + index + 1}</td><td data-label="Kode"><strong>{item.kode}</strong></td><td data-label="Nama peralatan">{item.nama}</td><td data-label="Kategori">{item.kategori?.nama || '—'}</td><td data-label="Status"><span className={`equipment-status ${item.is_active ? 'active' : 'inactive'}`}><i />{item.is_active ? 'Aktif' : 'Nonaktif'}</span></td>{isAdmin && <td data-label="Aksi"><div className="equipment-actions"><button type="button" className="equipment-icon-button" aria-label={`Ubah ${item.nama}`} onClick={() => openEdit(item)} disabled={!categoryDataReady}><MdEdit aria-hidden="true" /></button><button type="button" className="equipment-icon-button danger" aria-label={`Hapus ${item.nama}`} onClick={() => { setDeleteTarget(item); setDeleteError(''); setNotice(null) }} disabled={Boolean(deletingId)}>{deletingId === item.id ? '…' : <MdDelete aria-hidden="true" />}</button></div></td>}</tr>)}</tbody></table></div>}
       {!loading && !loadError && total > pageSize && <footer className="equipment-pagination"><span>Halaman {page} dari {lastPage}</span><div><button type="button" className="equipment-secondary" onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={page <= 1}>Sebelumnya</button><button type="button" className="equipment-secondary" onClick={() => setPage((current) => Math.min(lastPage, current + 1))} disabled={page >= lastPage}>Berikutnya</button></div></footer>}
     </section>
+    <DeleteConfirmationDialog
+      open={Boolean(deleteTarget)}
+      name={deleteTarget ? `peralatan “${deleteTarget.nama}”` : ''}
+      description={deleteTarget ? `Kode: ${deleteTarget.kode}` : ''}
+      pending={Boolean(deletingId)}
+      error={deleteError}
+      onCancel={cancelDelete}
+      onConfirm={remove}
+    />
   </section>
 }
